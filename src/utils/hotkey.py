@@ -21,7 +21,6 @@ class GlobalHotkeyListener(QObject):
     cancel_pending_signal = Signal(bool)
 
     CANCEL_CONFIRM_SECONDS = 3.0
-    SAME_PRESS_SECONDS = 0.15  # one key press can arrive from pynput and the extension
 
     def __init__(
         self,
@@ -127,8 +126,6 @@ class GlobalHotkeyListener(QObject):
             return
         now = time.monotonic()
         armed_at = self._cancel_armed_at
-        if armed_at is not None and now - armed_at < self.SAME_PRESS_SECONDS:
-            return
         self._clear_pending_cancel()
         if armed_at is not None and now - armed_at <= self.CANCEL_CONFIRM_SECONDS:
             self._trigger_cancel()

@@ -98,6 +98,13 @@ class DeliveryTests(unittest.TestCase):
         _, later = self.deliver({"auto_paste": "false"})
         later.assert_not_called()
 
+    def test_no_click_once_the_pill_moved_on(self):
+        app = MagicMock()
+        app.floating_pill.status_state = "recording"
+        with patch.object(main.TextInjector, "paste_at_pointer") as paste:
+            VoiceToTextApp._paste_transcription(app)
+        paste.assert_not_called()
+
     def test_status_after_paste(self):
         for result, message in (("pasted", "Texto colado"), ("skipped", "Texto copiado"),
                                 ("unavailable", "Texto copiado (extensão inativa)")):

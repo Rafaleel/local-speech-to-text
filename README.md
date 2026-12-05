@@ -166,7 +166,7 @@ Use `packaging/build.sh --no-install` to only build, without installing.
 1. Open the app. The pill appears on screen (bottom center by default).
 2. Press **`Ctrl + Space`** (or click the microphone button) to start recording, and press it again to stop. In *hold to talk* mode, keep the keys pressed while you speak.
 3. Press **`Esc`** twice within 3 seconds (or click the **X** button once) while recording to discard it.
-4. When you stop, the audio is transcribed. The text is copied to the clipboard, saved in the history and pasted under the mouse pointer. Nothing is clicked if the pointer is over the pill, outside an application window, or when review before copying is on. On Wayland this needs the GNOME extension; X11 terminals are not detected, so paste there with `Ctrl+Shift+V`.
+4. When you stop, the audio is transcribed. The text is copied to the clipboard, saved in the history and pasted under the mouse pointer. Nothing is clicked if the pointer is over the pill or when review before copying is on; on GNOME and Windows it also skips the desktop and system bars (X11 does not detect them). On Wayland this needs the GNOME extension; X11 terminals are not detected, so paste there with `Ctrl+Shift+V`.
 
 Pill controls:
 

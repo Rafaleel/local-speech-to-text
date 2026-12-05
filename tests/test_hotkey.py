@@ -88,11 +88,8 @@ class DoubleEscTests(unittest.TestCase):
         self.listener.sync_recording(False)
         self.listener.extension.set_recording.assert_called_with(False)
 
-    def test_one_press_seen_by_two_sources_does_not_cancel(self):
+    def test_fast_double_tap_cancels(self):
         self.listener.request_cancel()
-        self.now += 0.01
-        self.listener.request_cancel()
-        self.assertEqual(self.cancels, [])
-        self.now += 0.5
+        self.now += 0.1
         self.listener.request_cancel()
         self.assertEqual(self.cancels, [1])

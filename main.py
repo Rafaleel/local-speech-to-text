@@ -335,9 +335,9 @@ class VoiceToTextApp(QObject):
 
     @Slot()
     def _paste_transcription(self):
-        result = TextInjector.paste_at_pointer(self.floating_pill)
-        if self.floating_pill.status_state != "success":
+        if self.floating_pill.status_state != "success":  # e.g. a new recording started
             return
+        result = TextInjector.paste_at_pointer(self.floating_pill)
         message = "Texto colado" if result == "pasted" else "Texto copiado"
         if result == "unavailable" and is_wayland():
             message = "Texto copiado (extensão inativa)"
