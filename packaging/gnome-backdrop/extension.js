@@ -79,7 +79,7 @@ export default class VoiceToTextBackdrop extends Extension {
     PasteAsync(_params, invocation) {
         const reply = done => invocation.return_value(new GLib.Variant('(b)', [done]));
         const window = this._windowAtPointer();
-        if (this._pasteTimer || !window || window.get_role() === PILL_ROLE) {
+        if (this._pasteTimer || !window || window.get_role()?.startsWith(PILL_ROLE)) {
             reply(false);
             return;
         }

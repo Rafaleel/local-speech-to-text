@@ -142,7 +142,6 @@ class FloatingPillWidget(QWidget):
 
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setObjectName("FloatingPill")
-        self.setWindowRole("voice-to-text-pill")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -297,6 +296,7 @@ class FloatingPillWidget(QWidget):
 
     def _apply_skin_geometry(self):
         skin = skins.skin_for(themes.active())
+        self._apply_window_role()
         self.setFixedSize(*skin.size)
         self.controls.setContentsMargins(*skin.margins)
         self.controls.setSpacing(skin.spacing)
@@ -307,6 +307,19 @@ class FloatingPillWidget(QWidget):
             button.setFixedSize(skin.trail, skin.trail)
         self.audio_layout.setContentsMargins(skin.audio_margins[0], 0, skin.audio_margins[1], 0)
         self.controls.activate()  # lay out now so painting never uses stale geometry
+
+    def _apply_window_role(self):
+        # The GNOME extension blurs the whole rectangle behind the exact role "voice-to-text-pill".
+        # Only the glass pill fills it; on shaped skins the blur shows around them (S.T.A.L.K.E.R. antenna).
+        role = "voice-to-text-pill" if themes.active()["style"] == "glass" else "voice-to-text-pill-solid"
+        if role == self.windowRole():
+            return
+        visible = self.isVisible()
+        if visible:
+            self.hide()  # the compositor reads the role again when the window is mapped
+        self.setWindowRole(role)
+        if visible:
+            self.show()
 
     def _show_error(self):
         QMessageBox.warning(self, "Detalhes do erro", self._error_detail)

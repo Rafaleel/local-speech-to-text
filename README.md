@@ -213,7 +213,7 @@ On GNOME/Wayland an app cannot click, type, or see keys pressed in other windows
 
 - clicks under the pointer and pastes the transcription (`Ctrl+Shift+V` in known terminals);
 - holds `Esc` while a recording is running, so the double-`Esc` cancel works over any window (the focused app does not receive it meanwhile);
-- blurs what is behind the pill.
+- blurs what is behind the pill (Glass theme only; the other skins have their own shapes).
 
 Any program on your session bus can ask it to click and paste, or to hold `Esc`.
 
