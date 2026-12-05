@@ -48,7 +48,7 @@ The same window under the **S.T.A.L.K.E.R.** theme:
 - **Live waveform and timer** while recording, drawn in the style of the active theme.
 - **Sound cues** when recording starts, stops or is canceled (can be turned off).
 - **Microphone choice**, with a **Check microphone** button to confirm the device opens correctly.
-- **Auto-copy to the clipboard**, with an optional **review and edit** step before copying.
+- **Auto-paste under the mouse pointer**: when the text is ready, the app clicks where the pointer is and pastes (can be turned off). Otherwise it is copied to the clipboard, with an optional **review and edit** step before copying.
 - **History**: transcriptions are stored in a local SQLite database with instant search, edit, export to a UTF-8 text file, delete with undo, and load-more paging.
 - **Dictation vocabulary**: add names, acronyms and technical terms that Whisper receives as hints.
 - **Smart VRAM management**: keep the model loaded for instant transcription, or unload it after an idle time (5 s, 15 s, 30 s or immediately).
@@ -107,7 +107,7 @@ The theme you choose is saved in the database (`theme` setting) and restored the
 | **`src/ui/styles.py`** | The QSS template for the whole app. `build_qss(theme)` renders it with the colors and fonts of the chosen theme. |
 | **`src/ui/history_window.py`** | The main window with three tabs: **History**, **Settings** and **Themes**. |
 | **`src/utils/hotkey.py`** | Global hotkey manager: a `pynput` listener in a dedicated thread plus a UDP server on port `15324` for Wayland. |
-| **`src/utils/injector.py`** | Copies the transcribed text to the clipboard through `QClipboard`. |
+| **`src/utils/injector.py`** | Copies the transcribed text through `QClipboard` and pastes it under the pointer (GNOME extension on Wayland, `pynput` on X11 and Windows). |
 | **`packaging/`** | `build.sh` and the PyInstaller spec for the standalone app, and the optional GNOME backdrop extension. |
 | **`tests/`** | Regression tests for the pipeline, the UI and the themes. |
 
@@ -166,7 +166,7 @@ Use `packaging/build.sh --no-install` to only build, without installing.
 1. Open the app. The pill appears on screen (bottom center by default).
 2. Press **`Ctrl + Space`** (or click the microphone button) to start recording, and press it again to stop. In *hold to talk* mode, keep the keys pressed while you speak.
 3. Press **`Esc`** twice within 3 seconds (or click the **X** button once) while recording to discard it.
-4. When you stop, the audio is transcribed. The text is copied to the clipboard and saved in the history.
+4. When you stop, the audio is transcribed. The text is copied to the clipboard, saved in the history and pasted under the mouse pointer. Nothing is clicked if the pointer is over the pill, outside an application window, or when review before copying is on. On Wayland this needs the GNOME extension; X11 terminals are not detected, so paste there with `Ctrl+Shift+V`.
 
 Pill controls:
 

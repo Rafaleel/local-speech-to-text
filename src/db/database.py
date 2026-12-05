@@ -77,6 +77,10 @@ class DatabaseManager:
                     "INSERT OR IGNORE INTO settings (key, value) VALUES "
                     "('sound_effects', 'true');"
                 )
+                cursor.execute(
+                    "INSERT OR IGNORE INTO settings (key, value) VALUES "
+                    "('auto_paste', 'true');"
+                )
 
             conn.commit()
 

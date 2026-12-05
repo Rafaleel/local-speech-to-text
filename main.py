@@ -16,7 +16,7 @@ from src.audio.audio_cues import (
 from src.db.database import DatabaseManager
 from src.audio.recorder import AudioRecorder
 from src.engine.stt_engine import TranscribeWorker, ModelManager
-from src.utils.injector import TextInjector
+from src.utils.injector import PASTE_DELAY_MS, TextInjector, is_wayland
 from src.utils.hotkey import GlobalHotkeyListener
 from src.ui import themes
 from src.ui.styles import build_qss
@@ -284,6 +284,9 @@ class VoiceToTextApp(QObject):
         self.review_dialog = None
 
     def _deliver_transcription(self, text, language, duration, *, copy=False):
+        # copy=True comes from the review dialog, which holds the focus: never paste then.
+        paste = not copy and self.db.get_setting("auto_paste", "true") == "true"
+        copy = copy or paste or self.db.get_setting("copy_to_clipboard", "true") == "true"
         if text:
             save = self.db.get_setting("save_history", "true") == "true"
             if save:
@@ -293,15 +296,17 @@ class VoiceToTextApp(QObject):
                     self.floating_pill.set_status(
                         "error", f"Não foi possível salvar no histórico. {error}"
                     )
-                    if copy or self.db.get_setting("copy_to_clipboard", "true") == "true":
+                    if copy:
                         TextInjector.copy_to_clipboard(text)
                     return
                 if self.history_window.isVisible():
                     self.history_window.refresh_history()
-            if copy or self.db.get_setting("copy_to_clipboard", "true") == "true":
+            if copy:
                 copied = TextInjector.copy_to_clipboard(text)
                 if copied:
                     self.floating_pill.set_status("success", "Texto copiado")
+                    if paste:
+                        QTimer.singleShot(PASTE_DELAY_MS, self._paste_transcription)
                 else:
                     message = (
                         "Texto salvo no histórico, mas não foi possível copiar."
@@ -317,6 +322,16 @@ class VoiceToTextApp(QObject):
 
         if self.floating_pill.status_state != "error":
             self.status_reset_timer.start(3000)
+
+    @Slot()
+    def _paste_transcription(self):
+        result = TextInjector.paste_at_pointer(self.floating_pill)
+        if self.floating_pill.status_state != "success":
+            return
+        message = "Texto colado" if result == "pasted" else "Texto copiado"
+        if result == "unavailable" and is_wayland():
+            message = "Texto copiado (extensão inativa)"
+        self.floating_pill.set_status("success", message)
 
     @Slot()
     def _reset_pill_status(self):

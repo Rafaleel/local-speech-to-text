@@ -267,7 +267,7 @@ class FloatingPillWidget(QWidget):
 
         self.trailing_controls = QStackedWidget(self)
         self.btn_cancel = self._button(
-            "close", "Descartar gravação (Esc)", self.cancel_recording_requested.emit
+            "close", "Descartar gravação", self.cancel_recording_requested.emit
         )
         self.trailing_controls.addWidget(self.btn_cancel)
         self.btn_more = self._button("more", "Mais opções", lambda: None)

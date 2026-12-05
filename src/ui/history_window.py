@@ -255,6 +255,8 @@ class HistoryWindow(QDialog):
         self.chk_clipboard.setChecked(
             self.db.get_setting("copy_to_clipboard", "true").lower() == "true"
         )
+        self.chk_paste = QCheckBox("Colar automaticamente onde está o mouse", self)
+        self.chk_paste.setChecked(self.db.get_setting("auto_paste", "true") == "true")
         self.chk_sounds = QCheckBox("Tocar sons de gravação", self)
         self.chk_sounds.setChecked(
             self.db.get_setting("sound_effects", "true").lower() == "true"
@@ -324,7 +326,7 @@ class HistoryWindow(QDialog):
         recording = group("Gravação", [(microphone_label, self.combo_microphone),
                            (lbl_language, self.combo_language), (lbl_mode, self.combo_mode),
                            (hotwords_label, self.hotwords_input)],
-              "Esc descarta a gravação.")
+              "Pressione Esc duas vezes para descartar a gravação.")
         microphone_check = QHBoxLayout()
         microphone_check.addWidget(test_microphone)
         microphone_check.addWidget(self.microphone_feedback, 1)
@@ -332,6 +334,7 @@ class HistoryWindow(QDialog):
         recording.addLayout(microphone_check)
         behavior = group("Pílula e saída", [(lbl_position, self.combo_position)])
         behavior.addWidget(self.chk_clipboard)
+        behavior.addWidget(self.chk_paste)
         self.chk_review = QCheckBox("Revisar e editar antes de copiar", self)
         self.chk_review.setChecked(self.db.get_setting("review_before_copy", "false") == "true")
         self.chk_history = QCheckBox("Salvar transcrições no histórico local", self)
@@ -662,6 +665,7 @@ class HistoryWindow(QDialog):
         self.db.set_setting("pill_position", position)
         self.db.set_setting("copy_to_clipboard", clipboard)
         self.db.set_setting("sound_effects", sounds)
+        self.db.set_setting("auto_paste", str(self.chk_paste.isChecked()).lower())
         self.db.set_setting("review_before_copy", str(self.chk_review.isChecked()).lower())
         self.db.set_setting("save_history", str(self.chk_history.isChecked()).lower())
 
