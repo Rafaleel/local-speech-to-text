@@ -1,6 +1,6 @@
 """Two-step Esc cancel."""
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from src.utils import hotkey
 from src.utils.hotkey import GlobalHotkeyListener
@@ -63,6 +63,7 @@ class DoubleEscTests(unittest.TestCase):
         self.listener._on_press(esc)
         self.assertEqual(self.cancels, [])
         self.listener._on_release(esc)
+        self.now += 0.5
         self.listener._on_press(esc)
         self.assertEqual(self.cancels, [1])
 
@@ -79,3 +80,19 @@ class DoubleEscTests(unittest.TestCase):
         self.listener._on_press(hotkey.keyboard.Key.space)
         self.listener._on_release(hotkey.keyboard.Key.space)
         self.assertIsNotNone(self.listener._hold_stop_timer)
+
+    def test_sync_recording_tells_the_extension(self):
+        self.listener.extension = MagicMock()
+        self.listener.sync_recording(True)
+        self.listener.extension.set_recording.assert_called_with(True)
+        self.listener.sync_recording(False)
+        self.listener.extension.set_recording.assert_called_with(False)
+
+    def test_one_press_seen_by_two_sources_does_not_cancel(self):
+        self.listener.request_cancel()
+        self.now += 0.01
+        self.listener.request_cancel()
+        self.assertEqual(self.cancels, [])
+        self.now += 0.5
+        self.listener.request_cancel()
+        self.assertEqual(self.cancels, [1])

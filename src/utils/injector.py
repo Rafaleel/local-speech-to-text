@@ -2,6 +2,7 @@ import os
 import sys
 import time
 
+from PySide6.QtCore import QObject, SLOT, Slot
 from PySide6.QtWidgets import QApplication, QWidget
 from PySide6.QtGui import QClipboard, QCursor
 
@@ -42,6 +43,30 @@ def _call_extension(method: str):
     if reply.type() != QDBusMessage.MessageType.ReplyMessage:
         return None
     return bool(reply.arguments()[0])
+
+
+class ExtensionEscape(QObject):
+    """Esc during a recording, grabbed by the GNOME extension. Silent without it."""
+
+    def __init__(self, on_escape):
+        super().__init__()
+        from PySide6.QtDBus import QDBusConnection
+
+        self._on_escape = on_escape
+        self._bus = QDBusConnection.sessionBus()
+        self._bus.connect(DBUS_SERVICE, DBUS_PATH, DBUS_INTERFACE, "EscapePressed",
+                          self, SLOT("escape_pressed()"))
+
+    @Slot()
+    def escape_pressed(self):
+        self._on_escape()
+
+    def set_recording(self, recording: bool):
+        from PySide6.QtDBus import QDBusMessage
+
+        message = QDBusMessage.createMethodCall(DBUS_SERVICE, DBUS_PATH, DBUS_INTERFACE, "SetRecording")
+        message.setArguments([recording])
+        self._bus.send(message)
 
 
 def _window_class_under_pointer() -> str:

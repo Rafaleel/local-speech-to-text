@@ -3,6 +3,7 @@ import threading
 import time
 from typing import Callable, Optional
 from PySide6.QtCore import QObject, Signal
+from src.utils.injector import ExtensionEscape, is_wayland
 
 try:
     from pynput import keyboard
@@ -20,6 +21,7 @@ class GlobalHotkeyListener(QObject):
     cancel_pending_signal = Signal(bool)
 
     CANCEL_CONFIRM_SECONDS = 3.0
+    SAME_PRESS_SECONDS = 0.15  # one key press can arrive from pynput and the extension
 
     def __init__(
         self,
@@ -57,6 +59,7 @@ class GlobalHotkeyListener(QObject):
         self._cancel_armed_at: Optional[float] = None
         self._cancel_timer: Optional[threading.Timer] = None
         self._esc_down = False
+        self.extension: Optional[ExtensionEscape] = None
 
         # UDP socket server for Wayland compatibility
         self._udp_thread = None
@@ -124,6 +127,8 @@ class GlobalHotkeyListener(QObject):
             return
         now = time.monotonic()
         armed_at = self._cancel_armed_at
+        if armed_at is not None and now - armed_at < self.SAME_PRESS_SECONDS:
+            return
         self._clear_pending_cancel()
         if armed_at is not None and now - armed_at <= self.CANCEL_CONFIRM_SECONDS:
             self._trigger_cancel()
@@ -154,6 +159,8 @@ class GlobalHotkeyListener(QObject):
         if not recording:
             self._hold_active = False
             self._cancel_hold_stop_timer()
+        if self.extension is not None:
+            self.extension.set_recording(recording)
 
     def _trigger_start(self):
         if not self.is_recording:
@@ -233,6 +240,8 @@ class GlobalHotkeyListener(QObject):
 
     def start(self):
         self._start_udp_listener()
+        if is_wayland() and self.extension is None:
+            self.extension = ExtensionEscape(self.request_cancel)
 
         if not PYNPUT_AVAILABLE or keyboard is None:
             print(
@@ -341,6 +350,8 @@ class GlobalHotkeyListener(QObject):
 
     def stop(self):
         self._clear_pending_cancel()
+        if self.extension is not None:
+            self.extension.set_recording(False)
         self._udp_running = False
         if self._udp_thread:
             self._udp_thread.join(timeout=2.0)

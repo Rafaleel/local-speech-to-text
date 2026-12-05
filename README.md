@@ -35,7 +35,7 @@ The same window under the **S.T.A.L.K.E.R.** theme:
 | :---: | :---: |
 | ![History (S.T.A.L.K.E.R.)](docs/images/window-history-stalker.png) | ![Themes (S.T.A.L.K.E.R.)](docs/images/window-themes-stalker.png) |
 
-*These screenshots are rendered by the app itself (offscreen), so translucent areas show a flat backdrop. Real background blur needs the optional GNOME extension described in the "Background blur on GNOME" section below.*
+*These screenshots are rendered by the app itself (offscreen), so translucent areas show a flat backdrop. Real background blur needs the optional GNOME extension described in the "GNOME extension" section below.*
 
 ---
 
@@ -86,7 +86,7 @@ The theme you choose is saved in the database (`theme` setting) and restored the
 - **New app icon**: a glass pill with the record knob, a waveform, lines of transcribed text and the theme colors.
 - **Dictation and settings**: microphone selection and check, dictation vocabulary, optional review before copying, an option to keep no local history, performance profiles, retry after a failure, and edit/export for history items.
 - **Standalone build**: `packaging/build.sh` builds a self-contained app (with the CUDA 12 runtime), installs it for the current user and adds it to the app menu.
-- **Optional GNOME backdrop extension** (`packaging/gnome-backdrop`) that blurs what is behind the pill.
+- **Optional GNOME extension** (`packaging/gnome-backdrop`) that pastes under the pointer, catches `Esc` while recording and blurs behind the pill.
 - **Tests**: new UI and pipeline regression tests, including one that renders every theme in every pill state.
 
 ---
@@ -108,7 +108,7 @@ The theme you choose is saved in the database (`theme` setting) and restored the
 | **`src/ui/history_window.py`** | The main window with three tabs: **History**, **Settings** and **Themes**. |
 | **`src/utils/hotkey.py`** | Global hotkey manager: a `pynput` listener in a dedicated thread plus a UDP server on port `15324` for Wayland. |
 | **`src/utils/injector.py`** | Copies the transcribed text through `QClipboard` and pastes it under the pointer (GNOME extension on Wayland, `pynput` on X11 and Windows). |
-| **`packaging/`** | `build.sh` and the PyInstaller spec for the standalone app, and the optional GNOME backdrop extension. |
+| **`packaging/`** | `build.sh` and the PyInstaller spec for the standalone app, and the optional GNOME extension. |
 | **`tests/`** | Regression tests for the pipeline, the UI and the themes. |
 
 ---
@@ -207,22 +207,28 @@ The script sends a `TOGGLE` packet to the app over UDP (`127.0.0.1:15324`).
 
 ---
 
-## Background blur on GNOME (optional)
+## GNOME extension (paste, Esc and blur)
 
-A Qt application can make its window translucent, but on GNOME it cannot ask the compositor to blur what is behind it. The optional **Voice to Text Backdrop** extension does that for the pill only, so the translucent themes get a real frosted-glass look. It targets **GNOME Shell 51**.
+On GNOME/Wayland an app cannot click, type, or see keys pressed in other windows, so the repository ships a small extension (**Voice to Text Backdrop**, GNOME Shell 51). It:
+
+- clicks under the pointer and pastes the transcription (`Ctrl+Shift+V` in known terminals);
+- holds `Esc` while a recording is running, so the double-`Esc` cancel works over any window (the focused app does not receive it meanwhile);
+- blurs what is behind the pill.
+
+Any program on your session bus can ask it to click and paste, or to hold `Esc`.
 
 ```bash
-gnome-extensions pack --out-dir=/tmp packaging/gnome-backdrop
-gnome-extensions install /tmp/voice-to-text-backdrop@local.shell-extension.zip
+gnome-extensions pack --force --out-dir=/tmp packaging/gnome-backdrop
+gnome-extensions install --force /tmp/voice-to-text-backdrop@local.shell-extension.zip
 ```
 
-On a first installation, log out and back in so GNOME Shell discovers the extension. Then enable it in the **Extensions** app or with:
+Log out and back in after installing **or updating** it, then enable it in the **Extensions** app or with:
 
 ```bash
 gnome-extensions enable voice-to-text-backdrop@local
 ```
 
-Without the extension, the pill simply uses its translucent surface.
+Without the extension the text is only copied to the clipboard, `Esc` works only when an X11 window or the app itself has focus, and the pill uses a plain translucent surface.
 
 ---
 
