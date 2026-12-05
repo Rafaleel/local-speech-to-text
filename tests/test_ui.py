@@ -176,6 +176,13 @@ class UIRegressionTests(unittest.TestCase):
         self.assertIn('histórico começa', initial)
         self.assertIn('Nenhum resultado', result)
 
+    def test_cancel_hint_is_visible_while_recording(self):
+        self.pill.set_status("recording", "Pressione Esc de novo para cancelar")
+        self.assertIs(self.pill.body.currentWidget(), self.pill.status_label)
+        self.assertEqual(self.pill.status_label.text(), "Pressione Esc de novo para cancelar")
+        self.pill.set_status("recording", "Gravando...")
+        self.assertIs(self.pill.body.currentWidget(), self.pill.audio_panel)
+
 
 if __name__ == '__main__':
     unittest.main()

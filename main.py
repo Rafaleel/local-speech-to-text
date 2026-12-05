@@ -97,6 +97,7 @@ class VoiceToTextApp(QObject):
             on_start_recording=self.start_recording,
             on_stop_recording=self.stop_recording,
             on_cancel_recording=self.cancel_recording,
+            on_cancel_pending=self.show_cancel_pending,
             mode=hotkey_mode,
             combination_str="<ctrl>+<space>"
         )
@@ -128,12 +129,14 @@ class VoiceToTextApp(QObject):
     @Slot()
     def start_recording(self):
         if self.review_dialog is not None or self.recorder.is_recording:
+            self.hotkey_listener.sync_recording(self.recorder.is_recording)
             return
         if self.transcribe_worker is not None:
             print(
                 "[Main] Previous transcription still in progress...",
                 flush=True
             )
+            self.hotkey_listener.sync_recording(False)
             return
 
         self.vram_unload_timer.stop()
@@ -145,7 +148,9 @@ class VoiceToTextApp(QObject):
                 "error", f"Não foi possível abrir o microfone. {error}"
             )
             self._manage_vram_offload()
+            self.hotkey_listener.sync_recording(False)
             return
+        self.hotkey_listener.sync_recording(True)
         self.retry_audio = None
         self.floating_pill.set_status("recording", "Gravando...")
 
@@ -158,6 +163,7 @@ class VoiceToTextApp(QObject):
             return
 
         self.recorder.stop_recording()
+        self.hotkey_listener.sync_recording(False)
         self.floating_pill.set_status("idle", "Gravação cancelada")
         print("[Main] Recording cancelled by user (ESC).", flush=True)
 
@@ -165,6 +171,14 @@ class VoiceToTextApp(QObject):
             play_cancel_sound()
 
         self.status_reset_timer.start(2500)
+
+    @Slot(bool)
+    def show_cancel_pending(self, pending: bool):
+        if self.recorder.is_recording:
+            self.floating_pill.set_status(
+                "recording",
+                "Pressione Esc de novo para cancelar" if pending else "Gravando..."
+            )
 
     @Slot()
     def stop_recording(self):
@@ -175,6 +189,7 @@ class VoiceToTextApp(QObject):
             play_stop_sound()
 
         audio_data = self.recorder.stop_recording()
+        self.hotkey_listener.sync_recording(False)
 
         if len(audio_data) == 0 or (len(audio_data) / 16000) < 0.5:
             self.floating_pill.set_status("idle", "Áudio muito curto")

@@ -552,7 +552,7 @@ class Lofi(Skin):
         p.setPen(QPen(C("#a98a6c", 200), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         tape_y = win.bottom() - 4  # below the reels, so the tape never runs into them
         p.drawLine(QPointF(win.left() + 14, tape_y), QPointF(win.right() - 14, tape_y))
-        for index, c in enumerate(reels):
+        for index, c in enumerate(() if getattr(ctx, "hint", False) else reels):  # a hint needs the room
             p.setPen(QPen(C("#241c30"), 1))
             p.setBrush(C("#f6e7da", 235))
             p.drawEllipse(c, radius, radius)

@@ -44,7 +44,7 @@ The same window under the **S.T.A.L.K.E.R.** theme:
 - **Local, private transcription**: `faster-whisper` with the `base`, `small`, `large-v3-turbo` and `large-v3` models, on CUDA or CPU.
 - **Floating pill**: a draggable, frameless widget with purely visual status indicators (ready, recording, transcribing, success, error). Double-click it to open the history.
 - **8 themes**: Glass, Terminal CLI, FUI/HUD, Real Wood, Luminous Eco, Lo-fi, RPG Pixel Art and S.T.A.L.K.E.R. Themes change the pill, the main window, the menus and the icons, and are applied live.
-- **Global hotkey**: `Ctrl + Space` toggles recording (or hold to talk, see the settings). `Esc` discards the current recording.
+- **Global hotkey**: `Ctrl + Space` toggles recording (or hold to talk, see the settings). Pressing `Esc` twice (within 3 seconds) discards the current recording.
 - **Live waveform and timer** while recording, drawn in the style of the active theme.
 - **Sound cues** when recording starts, stops or is canceled (can be turned off).
 - **Microphone choice**, with a **Check microphone** button to confirm the device opens correctly.
@@ -165,7 +165,7 @@ Use `packaging/build.sh --no-install` to only build, without installing.
 
 1. Open the app. The pill appears on screen (bottom center by default).
 2. Press **`Ctrl + Space`** (or click the microphone button) to start recording, and press it again to stop. In *hold to talk* mode, keep the keys pressed while you speak.
-3. Press **`Esc`** (or the **X** button) while recording to discard it.
+3. Press **`Esc`** twice within 3 seconds (or click the **X** button once) while recording to discard it.
 4. When you stop, the audio is transcribed. The text is copied to the clipboard and saved in the history.
 
 Pill controls:

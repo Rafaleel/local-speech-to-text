@@ -246,6 +246,8 @@ class FloatingPillWidget(QWidget):
         self.body.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.status_label = QLabel(self.body)
         self.status_label.setObjectName("StatusText")
+        self.status_label.setWordWrap(True)
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.body.addWidget(self.status_label)
 
         self.audio_panel = QWidget(self.body)
@@ -331,7 +333,9 @@ class FloatingPillWidget(QWidget):
         label = "Parar e transcrever" if recording else "Ditar (Ctrl+Espaço)"
         self.btn_record.setToolTip(label)
         self.btn_record.setAccessibleName(label)
-        self.body.setCurrentWidget(self.audio_panel if recording else self.status_label)
+        # While recording the body shows the waveform, unless there is something to tell.
+        hint = message if recording and message not in ("", "Gravando...") else ""
+        self.body.setCurrentWidget(self.audio_panel if recording and not hint else self.status_label)
         self.trailing_controls.setCurrentWidget(self.btn_cancel if recording else self.btn_more)
         self.detail_action.setVisible(state == "error")
         self.retry_action.setVisible(False)
@@ -342,6 +346,9 @@ class FloatingPillWidget(QWidget):
             self._blink = True
             self._blink_timer.start()
         if recording:
+            self.status_label.setText(hint)
+            self.status_label.setToolTip(hint)
+            self.status_label.setAccessibleName(hint or "Gravando")
             if previous != "recording":
                 self._elapsed.start()
                 self.waveform_widget.start_animating()
@@ -394,6 +401,7 @@ class FloatingPillWidget(QWidget):
             state=self.status_state, rec=self.status_state == "recording", phase=self._activity_phase,
             blink=self._blink, ms=self._clock.elapsed(), w=self.width(), h=self.height(),
             track=QRectF(self.body.geometry()),
+            hint=self.status_state == "recording" and self.body.currentWidget() is self.status_label,
         )
         skin.body(painter, ctx, t)
         if ctx.state != "recording":
