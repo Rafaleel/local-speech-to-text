@@ -5,13 +5,19 @@ from contextlib import closing
 from typing import List, Dict, Any, Optional
 
 
+def default_data_dir() -> str:
+    """Where the installed app keeps its data."""
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~/AppData/Local")
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(base, "voice-to-text")
+
+
 class DatabaseManager:
     def __init__(self, db_path: Optional[str] = None):
         if db_path is None and getattr(sys, "frozen", False):
-            data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser(
-                "~/.local/share"
-            )
-            base_dir = os.path.join(data_home, "voice-to-text")
+            base_dir = default_data_dir()
             os.makedirs(base_dir, exist_ok=True)
             db_path = os.path.join(base_dir, "transcriptions.db")
         elif db_path is None:

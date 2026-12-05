@@ -2,6 +2,16 @@ import os
 import sys
 from pathlib import Path
 
+
+def ensure_streams():
+    """A windowed Windows build has no stdout/stderr; download progress bars crash on that."""
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+
+
+ensure_streams()
+
 # On Linux Wayland/GNOME, force xcb (XWayland) for window positioning
 if sys.platform == "linux" and os.environ.get("WAYLAND_DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")

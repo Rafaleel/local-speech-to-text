@@ -22,14 +22,18 @@ binaries = collect_dynamic_libs("ctranslate2")
 import glob
 import site
 
+lib_dir, lib_pattern = ("bin", "*.dll") if sys.platform == "win32" else ("lib", "*.so*")
+
 for sp in site.getsitepackages():
-    for lib in glob.glob(os.path.join(sp, "nvidia", "*", "lib", "*.so*")):
+    for lib in glob.glob(os.path.join(sp, "nvidia", "*", lib_dir, lib_pattern)):
         binaries.append((lib, os.path.relpath(os.path.dirname(lib), sp)))
 
 hiddenimports = collect_submodules("pynput")
 if sys.platform.startswith("linux"):
     # pynput selects its backend dynamically and discovery can run without X11.
     hiddenimports += ["pynput.keyboard._xorg", "pynput.mouse._xorg"]
+elif sys.platform == "win32":
+    hiddenimports += ["pynput.keyboard._win32", "pynput.mouse._win32"]
 
 a = Analysis(
     [os.path.join(ROOT, "main.py")],
@@ -49,6 +53,7 @@ exe = EXE(
     exclude_binaries=True,
     name="voice-to-text",
     console=False,
+    icon=os.environ.get("VTT_ICON") or None,  # .ico for the Windows executable
     strip=False,
     upx=False,
 )
