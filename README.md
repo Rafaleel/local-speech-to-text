@@ -207,6 +207,16 @@ The script sends a `TOGGLE` packet to the app over UDP (`127.0.0.1:15324`).
 
 ---
 
+## Windows
+
+Run `voice-to-text-setup-<version>.exe`. It installs for the current user (no administrator prompt), adds a Start menu entry and offers a desktop shortcut and start with Windows. It includes the NVIDIA libraries, so a supported GPU works out of the box (otherwise the CPU is used); the speech model is downloaded on first use. History and settings live in `%LOCALAPPDATA%\voice-to-text` and survive uninstalling. The installer is not code-signed, so SmartScreen warns about it.
+
+The installer is built by the **Windows installer** GitHub Actions workflow (pull requests, `v*` tags or manual run) and published as a workflow artifact.
+
+Limits: `Esc` also reaches the focused program, and Windows blocks pasting into programs running as administrator. **Not yet verified on real Windows hardware.**
+
+---
+
 ## GNOME extension (paste, Esc and blur)
 
 On GNOME/Wayland an app cannot click, type, or see keys pressed in other windows, so the repository ships a small extension (**Voice to Text Backdrop**, GNOME Shell 51). It:
