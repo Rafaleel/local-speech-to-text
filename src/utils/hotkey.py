@@ -203,7 +203,7 @@ class GlobalHotkeyListener(QObject):
                 self._cancel_hold_stop_timer()
                 if not self.is_recording:
                     self._trigger_start()
-                    self._hold_active = True
+                self._hold_active = True
 
     def _confirm_stop_hold(self):
         if self.mode == "hold" and self.is_recording:

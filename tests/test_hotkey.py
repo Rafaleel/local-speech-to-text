@@ -71,3 +71,11 @@ class DoubleEscTests(unittest.TestCase):
         self.listener.set_mode("hold")
         self.listener._on_release(hotkey.keyboard.Key.esc)
         self.assertIsNone(self.listener._hold_stop_timer)
+
+    @unittest.skipUnless(hotkey.PYNPUT_AVAILABLE, "pynput unavailable")
+    def test_hold_combination_adopts_pill_recording(self):
+        self.listener.set_mode("hold")
+        self.listener._on_press(hotkey.keyboard.Key.ctrl_l)
+        self.listener._on_press(hotkey.keyboard.Key.space)
+        self.listener._on_release(hotkey.keyboard.Key.space)
+        self.assertIsNotNone(self.listener._hold_stop_timer)
