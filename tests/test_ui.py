@@ -1,6 +1,7 @@
 """UI regressions; run with QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests."""
 import os
 import tempfile
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -184,6 +185,16 @@ class UIRegressionTests(unittest.TestCase):
         self.pill.set_status("recording", "Gravando...")
         self.assertIs(self.pill.body.currentWidget(), self.pill.audio_panel)
 
+    def test_theme_change_does_not_remap_the_pill_on_windows(self):
+        # Qt on Windows drops the window role, so it never matches the wanted one.
+        self.pill.show()
+        with patch.object(sys, "platform", "win32"), \
+                patch.object(self.pill, "windowRole", return_value=""), \
+                patch.object(self.pill, "hide") as hide:
+            self.pill._apply_window_role()
+        hide.assert_not_called()
+
+    @unittest.skipIf(sys.platform == "win32", "window roles only exist on Linux")
     def test_only_the_glass_pill_asks_for_blur(self):
         # The extension blurs the whole window of this role; shaped skins must not use it.
         self.addCleanup(themes.set_active, themes.DEFAULT_THEME)

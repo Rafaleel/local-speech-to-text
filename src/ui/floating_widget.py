@@ -1,3 +1,5 @@
+import sys
+
 from PySide6.QtCore import Qt, Signal, QTimer, QElapsedTimer, QSize, QRect, QRectF, QPointF
 
 from PySide6.QtGui import (
@@ -312,7 +314,8 @@ class FloatingPillWidget(QWidget):
         # The GNOME extension blurs the whole rectangle behind the exact role "voice-to-text-pill".
         # Only the glass pill fills it; on shaped skins the blur shows around them (S.T.A.L.K.E.R. antenna).
         role = "voice-to-text-pill" if themes.active()["style"] == "glass" else "voice-to-text-pill-solid"
-        if role == self.windowRole():
+        # Qt on Windows drops window roles; without this the pill would be remapped every time.
+        if sys.platform == "win32" or role == self.windowRole():
             return
         visible = self.isVisible()
         if visible:
