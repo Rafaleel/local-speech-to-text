@@ -9,6 +9,7 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 datas = [
     (os.path.join(ROOT, "assets", "check.svg"), "assets"),
     (os.path.join(ROOT, "assets", "chevron.png"), "assets"),
+    *((os.path.join(ROOT, "assets", name), "assets") for name in ("hex_off.svg", "hex_on.svg", "orb_off.svg", "orb_on.svg")),
     (os.path.join(ROOT, "assets", "icon.svg"), "assets"),
     (os.path.join(ROOT, "src", "audio", "beep_up.wav"), os.path.join("src", "audio")),
     (os.path.join(ROOT, "src", "audio", "beep_down.wav"), os.path.join("src", "audio")),
