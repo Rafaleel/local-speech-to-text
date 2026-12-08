@@ -51,6 +51,9 @@ class UIRegressionTests(unittest.TestCase):
             self.assertEqual(self.pill.status_label.toolTip(), message)
 
     def test_pill_size_and_main_button_position_are_fixed_across_states(self):
+        themes.set_active("glass")  # the alpha checks below sample the translucent glass surface
+        self.addCleanup(themes.set_active, themes.DEFAULT_THEME)
+        self.pill.apply_theme()
         self.pill.show()
         self.app.processEvents()
         original_geometry = self.pill.geometry()
