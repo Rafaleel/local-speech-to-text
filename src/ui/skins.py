@@ -1,5 +1,7 @@
 """Per-theme pill skins: each theme repaints the whole pill (case, buttons, status visuals, waveform)."""
 import math
+import random
+import time
 
 from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import (
@@ -121,6 +123,9 @@ class Skin:
     audio_margins = (8, 8)
     antialias = True
     blinks = False
+    trail_icons = True  # False when the skin draws the menu/cancel buttons as objects of its own
+    header_pad = 0  # extra room under the window header for the skin's ornament
+    row_inset = 0  # extra left room in history rows for the skin's mark
 
     def body(self, p, ctx, t):
         raise NotImplementedError
@@ -142,6 +147,19 @@ class Skin:
 
     def wave(self, p, rect, levels, t):
         bars(p, rect, levels, t)
+
+    # Window hooks: themes that are a real object carry it into the history/settings windows.
+    def header(self, p, rect, t, tab):
+        pass
+
+    def row(self, p, rect, t, duration):
+        pass
+
+    def section(self, p, rect, t, _=None):
+        pass
+
+    def empty(self, p, rect, t, searching):
+        pass
 
 
 class Glass(Skin):
@@ -821,7 +839,502 @@ class Stalker(Skin):
             p.drawLine(QPointF(x, rect.height() / 2 - half), QPointF(x, rect.height() / 2 + half))
 
 
+G_L, G, G_D, EMBER = "#fff0b8", "#f2c14e", "#b07a16", "#d9573f"
+LAP_T, LAP_B, SILV, BEZEL, STAR, PYR, ROSE, NIGHT = (
+    "#173a85", "#071440", "#c9d3ee", "#d5ddf2", "#f2f6ff", "#f2c14e", "#ff7a8a", "#020616")
+
+
+def pen(color, width, alpha=255, cap=Qt.PenCapStyle.RoundCap):
+    return QPen(C(color, alpha), width, Qt.PenStyle.SolidLine, cap, Qt.PenJoinStyle.RoundJoin)
+
+
+def gold(y0, y1):
+    grad = QLinearGradient(0, y0, 0, y1)
+    for at, color in ((0, G_L), (.45, G), (1, G_D)):
+        grad.setColorAt(at, C(color))
+    return QBrush(grad)
+
+
+def spaced_font(family, px, spacing, bold=False):
+    font = QFont(family)
+    font.setPixelSize(px)
+    font.setBold(bold)
+    font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, spacing)
+    return font
+
+
+def hexagon(cx, cy, s):
+    return QPolygonF([QPointF(cx + s * math.cos(math.radians(a)), cy + s * .86 * math.sin(math.radians(a)))
+                      for a in range(0, 360, 60)])
+
+
+def ring(p, c, rx, ry, rot, color, width):
+    """Rotated ellipse with a dark outline, as an engraved metal ring."""
+    p.save()
+    p.translate(c)
+    p.rotate(rot)
+    p.setBrush(NOBRUSH)
+    for w, col in ((width + 1.6, NIGHT), (width, color)):
+        p.setPen(pen(col, w))
+        p.drawEllipse(QPointF(0, 0), rx, ry)
+    p.restore()
+
+
+def plectrum_path(cx, top, h):
+    w = h * .5
+    path = QPainterPath(QPointF(cx, top))
+    path.cubicTo(cx + w, top, cx + w * 1.18, top + h * .5, cx, top + h)
+    path.cubicTo(cx - w * 1.18, top + h * .5, cx - w, top, cx, top)
+    return path
+
+
+def sun(p, x, y, r=5.5, color=PYR):
+    p.setPen(pen(color, 1))
+    for a in range(0, 360, 30):
+        rad = math.radians(a)
+        p.drawLine(QPointF(x + (r + 1.5) * math.cos(rad), y + (r + 1.5) * math.sin(rad)),
+                   QPointF(x + (r + 4.5) * math.cos(rad), y + (r + 4.5) * math.sin(rad)))
+    p.setPen(NOPEN)
+    p.setBrush(C(color))
+    p.drawEllipse(QPointF(x, y), r, r)
+
+
+class Kithara(Skin):
+    """Apollo's kithara: tortoise-shell soundbox to record, strings for the voice, plectrum for the menu."""
+    size = (346, 92)
+    margins = (3, 13, 2, 13)
+    spacing = 6
+    record = 66
+    trail = 28
+    audio_margins = (10, 40)
+    trail_icons = False
+    header_pad = 12
+    STRINGS = (33, 39, 45, 51, 57)
+    X0, X1 = 73, 296  # bridge and crossbar
+
+    def body(self, p, ctx, t):
+        arms = QPainterPath(QPointF(62, 20))
+        arms.cubicTo(130, 10, 220, 8, 290, 12)
+        arms.cubicTo(302, 12, 308, 6, 304, 1)
+        arms.moveTo(62, 72)
+        arms.cubicTo(130, 82, 220, 84, 290, 80)
+        arms.cubicTo(302, 80, 308, 86, 304, 91)
+        p.setBrush(NOBRUSH)
+        p.setPen(pen("#000000", 9.5))
+        p.drawPath(arms)
+        p.setPen(QPen(gold(0, 92), 6.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawPath(arms)
+        board = QRectF(62, 24, 236, 44)
+        p.setPen(pen(G_D, .8))
+        p.setBrush(QBrush(vgrad(board, C(t["pill_top"], 240), C(t["pill_bot"], 240))))
+        p.drawRoundedRect(board, 5, 5)
+        p.setFont(spaced_font("FreeSerif", 6, 2.4))
+        p.setPen(C(G, 115))
+        p.drawText(QRectF(62, 59, 236, 8), CENTER, "ΑΠΟΛΛΩΝΟΣ ΚΙΘΑΡΑ")
+        for w, brush in ((8.5, C("#000000")), (5.5, gold(0, 92))):
+            p.setPen(QPen(QBrush(brush), w))
+            p.drawLine(QPointF(296, 6), QPointF(296, 86))
+        p.setPen(pen("#000000", .8))
+        p.setBrush(gold(30, 60))
+        for y in self.STRINGS:
+            p.drawEllipse(QPointF(304, y), 2.6, 2.6)
+        p.setPen(NOPEN)
+        p.drawRoundedRect(QRectF(68, 29, 5, 34), 1.5, 1.5)
+        cord = QPainterPath(QPointF(296, 82))
+        cord.cubicTo(306, 92, 322, 84, 330, 60)
+        p.setBrush(NOBRUSH)
+        p.setPen(QPen(C(G_D), .9, Qt.PenStyle.DashLine))
+        p.drawPath(cord)
+        self._strings(p, ctx)
+        if ctx.state == "recording" and not ctx.hint:
+            p.setPen(pen(G_D, .7))
+            p.setBrush(C("#07060a"))
+            p.drawRoundedRect(ctx.clock.adjusted(-5, 1, 5, -1), 3, 3)
+
+    def _strings(self, p, ctx):
+        state, n = ctx.state, len(ctx.levels)
+        span = self.X1 - self.X0
+        xp = self.X0 + ctx.phase * span
+        if state == "transcribing":  # the plectrum sweep lights the strings it has passed
+            sweep = QLinearGradient(xp - 14, 0, xp, 0)
+            sweep.setColorAt(0, C(G, 0))
+            sweep.setColorAt(1, C(G, 90))
+            p.setPen(NOPEN)
+            p.setBrush(QBrush(sweep))
+            p.drawRect(QRectF(xp - 14, 28, 14, 36))
+            p.setPen(pen(G_L, 1.2))
+            p.drawLine(QPointF(xp, 28), QPointF(xp, 64))
+        for i, y in enumerate(self.STRINGS):
+            if state == "error" and i == 2:  # the middle string snaps and curls
+                p.setPen(pen(EMBER, 1.1))
+                p.setBrush(NOBRUSH)
+                left = QPainterPath(QPointF(self.X0, y))
+                left.lineTo(168, y)
+                left.quadTo(176, y, 175, y + 6)
+                right = QPainterPath(QPointF(self.X1, y))
+                right.lineTo(206, y)
+                right.quadTo(198, y, 199, y - 6)
+                p.drawPath(left)
+                p.drawPath(right)
+                continue
+            color, width, alpha = G, 1.0, 140
+            points = [QPointF(self.X0, y), QPointF(self.X1, y)]
+            if state == "recording":
+                level = ctx.levels[-1 - (i * 2) % n] if n else 0
+                amp = 1 + 3.4 * level
+                k = 2 + i % 3
+                beat = math.cos(ctx.ms * .03 + i)
+                points = [QPointF(x, y + amp * beat * math.sin(math.pi * (x - self.X0) / span * k)
+                                  * math.sin(math.pi * (x - self.X0) / span))
+                          for x in range(self.X0, self.X1 + 1, 2)]
+                color, width, alpha = G_L, 1.1, 255
+            elif state == "transcribing":
+                points = [QPointF(x, y + (1.6 * math.sin(x * .35 + i + ctx.ms * .02) if x < xp else 0))
+                          for x in range(self.X0, self.X1 + 1, 2)]
+                color, alpha = G_L, 230
+            elif state == "success":
+                p.setPen(pen(G, 4, 50))
+                p.drawPolyline(points)
+                color, width, alpha = G_L, 1.3, 255
+            p.setPen(pen(color, width, alpha))
+            p.drawPolyline(points)
+
+    def button(self, p, r, kind, t, st):
+        c = r.center()
+        if kind == "record":
+            rx, ry = r.width() / 2 - 5, r.height() / 2 - 2
+            if st.recording:
+                p.setPen(NOPEN)
+                p.setBrush(C(EMBER, 64))
+                p.drawEllipse(c, rx + 4, ry + 2)
+            shell = QRadialGradient(QPointF(c.x() - rx * .2, c.y() - ry * .3), ry * 1.4)
+            shell.setColorAt(0, C("#4a3a1e" if st.hover else "#3b2e18"))
+            shell.setColorAt(1, C("#0d0a06"))
+            p.setBrush(QBrush(shell))
+            p.setPen(QPen(gold(r.top(), r.bottom()), 2.4 if st.hover else 2))
+            p.drawEllipse(c, rx, ry)
+            p.setBrush(NOBRUSH)
+            p.setPen(pen(G, 1, 200))
+            p.drawEllipse(c, rx - 7, ry - 7)
+            p.setPen(pen(G, .9, 200))
+            for a in range(0, 360, 30):  # the plates of the shell
+                rad = math.radians(a)
+                p.drawLine(QPointF(c.x() + (rx - 7) * math.cos(rad), c.y() + (ry - 7) * math.sin(rad)),
+                           QPointF(c.x() + rx * math.cos(rad), c.y() + ry * math.sin(rad)))
+            p.setPen(pen(G, 1.1))
+            for dy in (-18, 18):
+                p.drawPolygon(hexagon(c.x(), c.y() + dy, 6))
+            p.setBrush(C(EMBER, 235) if st.recording else C("#0d0a06"))
+            p.drawPolygon(hexagon(c.x(), c.y(), 12))
+            return
+        cancel = kind == "cancel"
+        path = plectrum_path(c.x(), r.top() + 1, r.height() - 2)
+        p.setPen(pen("#000000", 1))
+        p.setBrush(C(EMBER) if cancel else (C(G_L) if st.hover else gold(r.top(), r.bottom())))
+        p.drawPath(path.translated(0, 1 if st.pressed else 0))
+        p.setBrush(NOBRUSH)
+        p.setPen(pen("#ffffff", 1, 90))
+        p.drawArc(QRectF(c.x() - 5, r.top() + 4, 10, 6), 20 * 16, 140 * 16)
+        if cancel:  # cutting the thread: a dark cross on the ember plectrum
+            p.setPen(pen("#1a0703", 2))
+            p.drawLine(QPointF(c.x() - 4, c.y() - 5), QPointF(c.x() + 4, c.y() + 3))
+            p.drawLine(QPointF(c.x() + 4, c.y() - 5), QPointF(c.x() - 4, c.y() + 3))
+
+    def status(self, p, ctx, t):
+        pass  # every state lives on the strings, drawn in body()
+
+    def wave(self, p, rect, levels, t):
+        pass  # the voice plays the strings, drawn in body()
+
+    def header(self, p, rect, t, tab):
+        y = rect.bottom() - 10
+        p.setPen(NOPEN)
+        p.setBrush(gold(y + 2, y + 8))
+        p.drawRect(QRectF(rect.left(), y + 2, rect.width(), 6))
+        p.setBrush(C("#000000", 150))
+        p.drawRect(QRectF(rect.left(), y + 8, rect.width(), 1))
+        p.setPen(pen("#000000", .8))
+        p.setBrush(gold(y + 2, y + 8))
+        x = rect.left() + 30
+        while x < rect.right():  # tuning pegs along the crossbar
+            p.drawEllipse(QPointF(x, y + 5), 3.2, 3.2)
+            x += 64
+        if tab.isValid():  # the active tab is a plucked string
+            p.setPen(pen(G, 1.4))
+            p.setBrush(NOBRUSH)
+            x0, x1 = tab.left() + 8, tab.right() - 8
+            p.drawPolyline([QPointF(x, tab.bottom() - 2 + 2.2 * math.sin((x - x0) / (x1 - x0) * 3 * math.pi))
+                            for x in range(int(x0), int(x1) + 1)])
+
+    def row(self, p, rect, t, duration):
+        # A string under each entry, plucked along a length that grows with the recording.
+        y, x0, x1 = rect.bottom() - 4, rect.left() + 14, rect.right() - 14
+        plucked = x0 + (x1 - x0) * min(1.0, duration / 60) ** .5
+        p.setPen(pen(G, .8, 64))
+        p.drawLine(QPointF(x0, y), QPointF(x1, y))
+        p.setPen(pen(G, 1.4, 215))
+        p.drawLine(QPointF(x0, y), QPointF(plucked, y))
+        p.setPen(NOPEN)
+        p.setBrush(C(G))
+        p.drawEllipse(QPointF(x0, y), 2.6, 2.6)
+        p.setBrush(C(G_L))
+        p.drawEllipse(QPointF(plucked, y), 1.8, 1.8)
+
+    def section(self, p, rect, t, _=None):
+        p.setPen(NOPEN)
+        p.setBrush(gold(rect.top(), rect.top() + 4))
+        p.drawRect(QRectF(rect.left(), rect.top(), rect.width(), 4))
+        p.setPen(pen("#000000", .7))
+        for x in (rect.left() + 6, rect.right() - 6):
+            p.drawEllipse(QPointF(x, rect.top() + 2), 2.4, 2.4)
+
+    def empty(self, p, rect, t, searching):
+        cx, top = rect.center().x(), rect.top() + 30
+        p.setBrush(NOBRUSH)
+        if searching:  # a broken string, the same error as the pill
+            y = top + 36
+            p.setPen(pen(EMBER, 2.2))
+            left = QPainterPath(QPointF(cx - 70, y))
+            left.lineTo(cx - 14, y)
+            left.quadTo(cx - 8, y, cx - 9, y + 7)
+            right = QPainterPath(QPointF(cx + 70, y))
+            right.lineTo(cx + 14, y)
+            right.quadTo(cx + 8, y, cx + 9, y - 7)
+            p.drawPath(left)
+            p.drawPath(right)
+            p.setPen(NOPEN)
+            p.setBrush(C(G))
+            for x in (cx - 72, cx + 72):
+                p.drawEllipse(QPointF(x, y), 4, 4)
+            return
+        # The kithara still without strings: every recording becomes one.
+        x0 = cx - 70
+        p.setPen(pen(G, 2.4))
+        p.drawEllipse(QPointF(x0 + 14, top + 36), 13, 16)
+        arms = QPainterPath(QPointF(x0 + 27, top + 22))
+        arms.cubicTo(x0 + 60, top + 16, x0 + 100, top + 15, x0 + 132, top + 17)
+        arms.moveTo(x0 + 27, top + 50)
+        arms.cubicTo(x0 + 60, top + 56, x0 + 100, top + 57, x0 + 132, top + 55)
+        p.drawPath(arms)
+        p.drawLine(QPointF(x0 + 136, top + 10), QPointF(x0 + 136, top + 62))
+        p.setPen(NOPEN)
+        p.setBrush(C(G))
+        for k in range(5):
+            p.drawEllipse(QPointF(x0 + 141, top + 26 + k * 5), 1.6, 1.6)
+
+
+class Armillary(Skin):
+    """Armillary sphere on a lapis plaque: the zodiac band is the track, the sun walks it."""
+    size = (334, 86)
+    margins = (10, 11, 11, 15)
+    spacing = 8
+    record = 60
+    trail = 28
+    audio_margins = (10, 10)
+    trail_icons = False
+    header_pad = 30
+    row_inset = 22
+    ZOD = ("ΚΡ", "ΤΑ", "ΔΙ", "ΚΑ", "ΛΕ", "ΠΑ", "ΖΥ", "ΣΚ", "ΤΟ", "ΑΙ", "ΥΔ", "ΙΧ")  # Greek sign names, abbreviated
+    Z0, Z1, CY = 82, 294, 43
+    FLECKS = (lambda rng: [(rng.uniform(60, 320), rng.uniform(20, 66), rng.uniform(.5, 1.2), rng.randint(120, 230))
+                           for _ in range(22)])(random.Random(9))  # pyrite in the lapis, same on every paint
+
+    def body(self, p, ctx, t):
+        plaque = QRectF(48, 15, 282, 56)
+        p.setPen(NOPEN)
+        p.setBrush(C("#000000", 100))
+        p.drawRoundedRect(plaque.translated(0, 3), 28, 28)
+        p.setBrush(QBrush(vgrad(plaque, C(LAP_T), C(LAP_B))))
+        p.setPen(pen(BEZEL, 3))
+        p.drawRoundedRect(plaque, 28, 28)
+        p.setBrush(NOBRUSH)
+        p.setPen(pen(NIGHT, 1))
+        p.drawRoundedRect(plaque.adjusted(3.5, 3.5, -3.5, -3.5), 24.5, 24.5)
+        p.setPen(NOPEN)
+        for x, y, r, a in self.FLECKS:
+            p.setBrush(C(PYR, a))
+            p.drawEllipse(QPointF(x, y), r, r)
+        z0, z1, cy, state = self.Z0, self.Z1, self.CY, ctx.state
+        rec = state == "recording"
+        cw = (z1 - z0) / 12
+        p.setPen(pen(SILV, .8, 180))
+        p.drawLine(QPointF(z0, 27), QPointF(z1, 27))
+        p.drawLine(QPointF(z0, 59), QPointF(z1, 59))
+        p.setPen(pen(SILV, .5, 64))
+        for i in range(13):
+            p.drawLine(QPointF(z0 + i * cw, 27), QPointF(z0 + i * cw, 59))
+        sun_i = {"transcribing": int(ctx.phase * 12) % 12, "success": 11}.get(state, 6)
+        p.setFont(spaced_font("FreeSans", 5 if rec else 7, .4))
+        for i, sign in enumerate(self.ZOD):
+            lit = state == "success" or (state == "transcribing" and i == sun_i)
+            p.setPen(C(PYR if state == "success" and i == 11 else SILV, 36 if rec else (230 if lit else 80)))
+            p.drawText(QRectF(z0 + i * cw, 28 if rec else 37, cw, 10), CENTER, sign)
+        p.setFont(spaced_font("FreeSans", 5, 2.2))
+        p.setPen(C(SILV, 180))
+        p.drawText(QRectF(z0, 61, z1 - z0, 8), CENTER, "ΟΥΡΑΝΟΣ · ΖΩΔΙΑΚΟΣ")
+        if rec:
+            self._ecliptic(p, ctx)
+        elif state in ("transcribing", "success", "error"):
+            sx = z0 + (sun_i + .5) * cw
+            if state == "transcribing":
+                trail = QLinearGradient(z0, 0, sx, 0)
+                trail.setColorAt(0, C(PYR, 0))
+                trail.setColorAt(1, C(PYR, 72))
+                p.setPen(NOPEN)
+                p.setBrush(QBrush(trail))
+                p.drawRect(QRectF(z0, 30, sx - z0, 26))
+            sun(p, sx, cy - 2)
+            if state == "error":  # an eclipse
+                p.setBrush(NOBRUSH)
+                p.setPen(pen(ROSE, 1.2))
+                p.drawEllipse(QPointF(sx, cy - 2), 7.5, 7.5)
+                p.setPen(NOPEN)
+                p.setBrush(C(LAP_B))
+                p.drawEllipse(QPointF(sx + 1.2, cy - 2), 5.6, 5.6)
+        stand = QPolygonF([QPointF(30, 73), QPointF(50, 73), QPointF(44, 67), QPointF(36, 67)])
+        p.setPen(pen(NIGHT, .8))
+        p.setBrush(C(BEZEL))
+        p.drawPolygon(stand)
+        if rec:  # the sphere spins while it listens
+            c, spin = QPointF(40, 41), ctx.ms * .12
+            p.setBrush(NOBRUSH)
+            p.setPen(QPen(C(STAR, 128), 1, Qt.PenStyle.DashLine))
+            p.drawEllipse(c, 33, 33)
+            p.setPen(pen(STAR, 2, 190))
+            for a in (200, 20):
+                p.drawArc(QRectF(c.x() - 31, c.y() - 31, 62, 62), int((-a - spin) * 16), -38 * 16)
+
+    def _ecliptic(self, p, ctx):
+        """On a flat sky map the ecliptic is a sine wave around the equator: the voice drives its height."""
+        if ctx.hint:
+            return
+        eq, levels = self.CY + 1, ctx.levels or [0.0]
+        x0, x1 = ctx.clock.right() + 10, self.Z1 - 4
+        n = len(levels) - 1
+
+        def height(x):
+            f = (x - x0) / (x1 - x0) * n
+            i = min(int(f), n)
+            k = f - i
+            return 2 + 11 * (levels[i] * (1 - k) + levels[min(i + 1, n)] * k)
+
+        def y(x):
+            return eq - height(x) * math.sin((x - x0) / 168 * 2 * math.pi * 3.2 - ctx.ms * .004)
+
+        p.setPen(QPen(C(SILV, 140), .6, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(x0, eq), QPointF(x1, eq))
+        curve = [QPointF(x0 + i * .5, y(x0 + i * .5)) for i in range(int((x1 - x0) / .5) + 1)]
+        p.setPen(pen(STAR, 3.6, 46))
+        p.drawPolyline(curve)
+        p.setPen(pen(STAR, 1.3))
+        p.drawPolyline(curve)
+        p.setPen(NOPEN)
+        for k in range(7):  # the seven classical planets ride it, brightest where the voice is loudest
+            x = x0 + (k + .5) * (x1 - x0) / 7
+            h = height(x)
+            p.setBrush(C(STAR, 40))
+            p.drawEllipse(QPointF(x, y(x)), 3 + h / 5, 3 + h / 5)
+            p.setBrush(C(STAR))
+            p.drawEllipse(QPointF(x, y(x)), 1.3 + h / 9, 1.3 + h / 9)
+        p.setPen(pen(SILV, .7))
+        p.setBrush(C("#06102f"))
+        box = ctx.clock.adjusted(-6, 0, 6, 0)
+        p.drawRoundedRect(box, box.height() / 2, box.height() / 2)
+
+    def button(self, p, r, kind, t, st):
+        c = r.center()
+        if kind == "record":
+            moving = st.recording or st.disabled  # disabled = transcribing
+            tilt = (time.monotonic() * 40) % 360 if moving else 0
+            p.setPen(NOPEN)
+            p.setBrush(C("#06102f", 217))
+            p.drawEllipse(c, 27, 27)
+            ring(p, c, 26, 26, 0, STAR if st.hover else BEZEL, 2.2)
+            ring(p, c, 26, 8, -10 + tilt, SILV, 1.6)
+            ring(p, c, 26, 11, 22 + tilt * 1.4, SILV, 1.4)
+            ring(p, c, 25, 13, -34 - tilt, PYR, 2.2)
+            p.setPen(pen(PYR if st.recording else SILV, 1.2))
+            p.setBrush(C(PYR) if st.recording else C(LAP_B))
+            p.drawEllipse(c, 11, 11)
+            return
+        if kind == "cancel":
+            p.setPen(pen(ROSE, 2 if st.hover else 1.8))
+            p.drawLine(QPointF(c.x() - 6, c.y() - 6), QPointF(c.x() + 6, c.y() + 6))
+            p.drawLine(QPointF(c.x() + 6, c.y() - 6), QPointF(c.x() - 6, c.y() + 6))
+            return
+        # Kronos (Saturn) opens the menu
+        p.setPen(NOPEN)
+        p.setBrush(C(STAR if st.hover else SILV))
+        p.drawEllipse(c, 5.5, 5.5)
+        ring(p, c, 10.5, 3, -18, STAR, 1.2)
+
+    def status(self, p, ctx, t):
+        pass  # the sun on the zodiac band, drawn in body()
+
+    def wave(self, p, rect, levels, t):
+        pass  # the voice moves the ecliptic, drawn in body()
+
+    def header(self, p, rect, t, tab):
+        top, w = rect.bottom() - 32, rect.width()
+
+        def arc(x):
+            return top + 4 + 9 * ((x - w / 2) / (w / 2)) ** 2
+
+        p.setBrush(NOBRUSH)
+        p.setPen(pen(SILV, 1.1, 204))
+        p.drawPolyline([QPointF(x, arc(x)) for x in range(0, int(w) + 1, 8)])
+        p.setPen(pen(SILV, .8, 150))
+        for x in range(10, int(w), 10):
+            p.drawLine(QPointF(x, arc(x)), QPointF(x, arc(x) + (5 if x % 60 == 0 else 2.5)))
+        p.setFont(spaced_font("FreeSans", 8, .8))
+        p.setPen(C(SILV, 140))
+        step = w / 12
+        for i, sign in enumerate(self.ZOD):
+            x = step * (i + .5)
+            p.drawText(QRectF(x - 12, arc(x) + 6, 24, 10), CENTER, sign)
+        if tab.isValid():  # the sun stands over the active tab
+            x = tab.center().x()
+            sun(p, x, arc(x), 4.2)
+
+    def row(self, p, rect, t, duration):
+        # A catalogue star whose magnitude (size) is the recording's duration.
+        r = 1.6 + 4.4 * min(1.0, duration / 60) ** .5
+        c = QPointF(rect.left() + 16, rect.top() + 22)
+        p.setPen(NOPEN)
+        p.setBrush(C(STAR, 36))
+        p.drawEllipse(c, r * 2.2, r * 2.2)
+        p.setPen(pen(STAR, .7, 150))
+        p.drawLine(QPointF(c.x(), c.y() - r * 1.9), QPointF(c.x(), c.y() + r * 1.9))
+        p.drawLine(QPointF(c.x() - r * 1.9, c.y()), QPointF(c.x() + r * 1.9, c.y()))
+        p.setPen(NOPEN)
+        p.setBrush(C(STAR))
+        p.drawEllipse(c, r, r)
+
+    def section(self, p, rect, t, _=None):
+        p.setBrush(NOBRUSH)
+        p.setPen(pen(NIGHT, 1.5))
+        p.drawRoundedRect(rect.adjusted(3, 3, -3, -3), 19, 19)
+
+    def empty(self, p, rect, t, searching):
+        c = QPointF(rect.center().x(), rect.top() + 72)
+        if searching:  # an empty orbit
+            p.setBrush(NOBRUSH)
+            p.setPen(QPen(C(SILV), 1.6, Qt.PenStyle.DotLine))
+            p.drawEllipse(c, 34, 34)
+            p.setPen(NOPEN)
+            p.setBrush(C(SILV, 160))
+            p.drawEllipse(QPointF(c.x(), c.y() - 34), 3, 3)
+            return
+        ring(p, c, 40, 40, 0, SILV, 2.2)
+        ring(p, c, 40, 13, -12, SILV, 1.4)
+        ring(p, c, 39, 20, -34, PYR, 2)
+        p.setPen(NOPEN)
+        p.setBrush(C("#3a68e0"))
+        p.drawEllipse(c, 7, 7)
+
+
 SKINS = {
+    "kithara": Kithara(), "armillary": Armillary(),
     "glass": Glass(), "terminal": Terminal(), "hud": Hud(), "wood": Wood(),
     "eco": Eco(), "lofi": Lofi(), "rpg": Rpg(), "stalker": Stalker(),
 }

@@ -149,10 +149,8 @@ def build_qss(theme: dict) -> str:
         "rec_on_hover": rgba(theme["err"], 195), "rec_off": rgba(theme["glow"], 24),
         "act_hover": rgba(theme["text"], 26), "act_pressed": rgba(theme["text"], 14),
     }
-    out = _TEMPLATE.substitute(values)
-    for filename in ("check.svg", "chevron.png"):
-        out = out.replace(f"assets/{filename}", (assets / filename).as_posix())
-    return out
+    out = _TEMPLATE.substitute(values) + theme["qss"]
+    return out.replace("url(assets/", f"url({assets.as_posix()}/")
 
 
 APP_STYLE_QSS = build_qss(THEMES[DEFAULT_THEME])

@@ -1,6 +1,6 @@
 import sys
 
-from PySide6.QtCore import Qt, Signal, QTimer, QElapsedTimer, QSize, QRect, QRectF, QPointF
+from PySide6.QtCore import Qt, Signal, QTimer, QElapsedTimer, QSize, QPoint, QRect, QRectF, QPointF
 
 from PySide6.QtGui import (
     QColor, QPainter, QBrush, QPen, QIcon, QPixmap, QAction, QLinearGradient, QPainterPath, QPolygonF
@@ -78,9 +78,10 @@ class ThemedButton(QPushButton):
         skin.button(painter, QRectF(self.rect()), self.kind, t, state)
         size = self.iconSize()
         shift = 1 if state.pressed else 0
-        self.icon().paint(painter, QRect((self.width() - size.width()) // 2,
-                                         (self.height() - size.height()) // 2 + shift,
-                                         size.width(), size.height()))
+        if self.kind == "record" or skin.trail_icons:
+            self.icon().paint(painter, QRect((self.width() - size.width()) // 2,
+                                             (self.height() - size.height()) // 2 + shift,
+                                             size.width(), size.height()))
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(t["focus"]), 1.5))
@@ -408,6 +409,14 @@ class FloatingPillWidget(QWidget):
         y = screen.bottom() - self.height() - 70
         self.move(x, y)
 
+    def _clock_text_rect(self) -> QRectF:
+        """Where the timer digits sit in pill coordinates (the label itself spans the full height)."""
+        metrics = self.clock.fontMetrics()
+        box = QRectF(self.clock.geometry()).translated(QPointF(self.audio_panel.mapTo(self, QPoint(0, 0))))
+        height = metrics.height() + 4
+        return QRectF(box.left(), box.center().y() - height / 2,
+                      metrics.horizontalAdvance(self.clock.text()), height)
+
     def paintEvent(self, event):
         t = themes.active()
         skin = skins.skin_for(t)
@@ -418,6 +427,9 @@ class FloatingPillWidget(QWidget):
             blink=self._blink, ms=self._clock.elapsed(), w=self.width(), h=self.height(),
             track=QRectF(self.body.geometry()),
             hint=self.status_state == "recording" and self.body.currentWidget() is self.status_label,
+            # for skins that draw the voice across the whole pill instead of in the waveform box
+            levels=self.waveform_widget._levels,
+            clock=self._clock_text_rect(),
         )
         skin.body(painter, ctx, t)
         if ctx.state != "recording":
