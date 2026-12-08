@@ -2,7 +2,7 @@
 
 A desktop dictation app written in **Python (PySide6)**. Press a global hotkey, speak, and the text is transcribed by the **Whisper** model (through `faster-whisper`) running **100% locally** on your machine, on an NVIDIA GPU (CUDA) or on the CPU. Nothing is sent to the cloud.
 
-The app lives in a small floating **pill** that you can drag anywhere. You can reskin the whole app with **8 themes**, from a glass pill to an old Soviet field radio.
+The app lives in a small floating **pill** that you can drag anywhere. You can reskin the whole app with **10 themes**, from Apollo's kithara to an old Soviet field radio.
 
 > **Note:** the app's interface text is currently in Brazilian Portuguese. The code, commits and this documentation are in English.
 
@@ -16,7 +16,8 @@ Pick a theme in the **Temas** tab and the whole app changes instantly. Each them
 
 | | |
 | :---: | :---: |
-| **Glass**: the default dark translucent pill<br>![Glass](docs/images/pill-glass.png) | **Terminal CLI**: a terminal window with a blinking cursor<br>![Terminal CLI](docs/images/pill-terminal.png) |
+| **Apollo's Kithara**: the default. An obsidian and gold kithara: the tortoise shell records, the voice plays the strings and the plectrum opens the menu<br>![Apollo's Kithara](docs/images/pill-kithara.png) | **Armillary Sphere**: a lapis-lazuli plaque with a silver armillary sphere; the voice moves the ecliptic and the sun walks the zodiac while transcribing<br>![Armillary Sphere](docs/images/pill-armillary.png) |
+| **Glass**: a dark translucent pill<br>![Glass](docs/images/pill-glass.png) | **Terminal CLI**: a terminal window with a blinking cursor<br>![Terminal CLI](docs/images/pill-terminal.png) |
 | **FUI / HUD**: a cyan sci-fi panel with targeting brackets<br>![FUI / HUD](docs/images/pill-hud.png) | **Real Wood**: grained wood with brass knobs and screws<br>![Real Wood](docs/images/pill-wood.png) |
 | **Luminous Eco**: glowing leaves and orb buttons<br>![Luminous Eco](docs/images/pill-eco.png) | **Lo-fi**: a cassette tape with spinning reels<br>![Lo-fi](docs/images/pill-lofi.png) |
 | **RPG Pixel Art**: a stair-stepped dialog box with pixel icons<br>![RPG Pixel Art](docs/images/pill-rpg.png) | **S.T.A.L.K.E.R.**: an old Soviet field radio with antenna, tuning dial and knurled knob<br>![S.T.A.L.K.E.R.](docs/images/pill-stalker.png) |
