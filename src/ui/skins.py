@@ -1206,10 +1206,10 @@ class Armillary(Skin):
 
     def _ecliptic(self, p, ctx):
         """On a flat sky map the ecliptic is a sine wave around the equator: the voice drives its height."""
-        if ctx.hint:
-            return
         eq, levels = self.CY + 1, ctx.levels or [0.0]
         x0, x1 = ctx.clock.right() + 10, self.Z1 - 4
+        if ctx.hint or x1 - x0 < 40:  # a hint replaces the wave; a huge timer font leaves no room
+            return
         n = len(levels) - 1
 
         def height(x):

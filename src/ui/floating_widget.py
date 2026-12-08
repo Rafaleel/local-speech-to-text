@@ -431,10 +431,12 @@ class FloatingPillWidget(QWidget):
             levels=self.waveform_widget._levels,
             clock=self._clock_text_rect(),
         )
-        skin.body(painter, ctx, t)
-        if ctx.state != "recording":
-            skin.status(painter, ctx, t)
-        painter.end()
+        try:
+            skin.body(painter, ctx, t)
+            if ctx.state != "recording":
+                skin.status(painter, ctx, t)
+        finally:
+            painter.end()  # an unfinished painter crashes the next paint
 
     # Dragging logic with Wayland support via startSystemMove
     def mousePressEvent(self, event):
