@@ -34,8 +34,8 @@ mkdir -p "$(dirname "$INSTALL_DIR")" "$HOME/.local/bin" "$DATA_HOME/applications
 cp -a build/dist/voice-to-text "$INSTALL_DIR"
 ln -sf "$INSTALL_DIR/voice-to-text" "$HOME/.local/bin/voice-to-text"
 # The desktop entry points at the SVG by absolute path because GNOME Shell may not resolve a themed name from ~/.local. New icon name: GNOME Shell caches icons by name until the session restarts, so a new name shows the new artwork at once
-rm -f "$DATA_HOME/icons/hicolor/scalable/apps/voice-to-text.svg"
-cp assets/icon.svg "$DATA_HOME/icons/hicolor/scalable/apps/voice-to-text-app.svg"
+rm -f "$DATA_HOME/icons/hicolor/scalable/apps/voice-to-text.svg" "$DATA_HOME/icons/hicolor/scalable/apps/voice-to-text-app.svg"
+cp assets/icon.svg "$DATA_HOME/icons/hicolor/scalable/apps/voice-to-text-ariadne.svg"
 
 # Carry over history/settings from the dev database on first install
 if [[ -f transcriptions.db && ! -f "$DATA_HOME/voice-to-text/transcriptions.db" ]]; then
@@ -51,7 +51,7 @@ Name=Voice to Text
 GenericName=Speech to Text
 Comment=Local Whisper transcription with a global hotkey
 Exec=$INSTALL_DIR/voice-to-text
-Icon=$DATA_HOME/icons/hicolor/scalable/apps/voice-to-text-app.svg
+Icon=$DATA_HOME/icons/hicolor/scalable/apps/voice-to-text-ariadne.svg
 Terminal=false
 Categories=Utility;
 Keywords=voice;speech;transcription;whisper;dictation;voz;transcrição;

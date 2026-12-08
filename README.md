@@ -44,7 +44,7 @@ The same window under the **S.T.A.L.K.E.R.** theme:
 
 - **Local, private transcription**: `faster-whisper` with the `base`, `small`, `large-v3-turbo` and `large-v3` models, on CUDA or CPU.
 - **Floating pill**: a draggable, frameless widget with purely visual status indicators (ready, recording, transcribing, success, error). Double-click it to open the history.
-- **8 themes**: Glass, Terminal CLI, FUI/HUD, Real Wood, Luminous Eco, Lo-fi, RPG Pixel Art and S.T.A.L.K.E.R. Themes change the pill, the main window, the menus and the icons, and are applied live.
+- **10 themes**: Apollo's Kithara (the default), Armillary Sphere, Glass, Terminal CLI, FUI/HUD, Real Wood, Luminous Eco, Lo-fi, RPG Pixel Art and S.T.A.L.K.E.R. Themes change the pill, the main window, the menus and the icons, and are applied live.
 - **Global hotkey**: `Ctrl + Space` toggles recording (or hold to talk, see the settings). Pressing `Esc` twice (within 3 seconds) discards the current recording.
 - **Live waveform and timer** while recording, drawn in the style of the active theme.
 - **Sound cues** when recording starts, stops or is canceled (can be turned off).
@@ -84,7 +84,7 @@ The theme you choose is saved in the database (`theme` setting) and restored the
 - **The pill is redrawn per theme**: each theme has its own "skin" (`src/ui/skins.py`) that paints the case, buttons, status indicators and waveform. Size and layout change with the theme.
 - **Status is visual, not textual**: the pill no longer shows sentences. Transcribing is a glow that grows from the center of the pill, success is a check mark and errors are an "!". The full text is still available as a tooltip and as the accessible name.
 - **Flat, quiet buttons**: no more boxes around the record and "more" buttons. Each skin draws its own button faces, and the focus box only appears when you navigate with the keyboard.
-- **New app icon**: a glass pill with the record knob, a waveform, lines of transcribed text and the theme colors.
+- **New app icon**: Ariadne's ball of thread in gold on obsidian, its thread running out as a voice wave.
 - **Dictation and settings**: microphone selection and check, dictation vocabulary, optional review before copying, an option to keep no local history, performance profiles, retry after a failure, and edit/export for history items.
 - **Standalone build**: `packaging/build.sh` builds a self-contained app (with the CUDA 12 runtime), installs it for the current user and adds it to the app menu.
 - **Optional GNOME extension** (`packaging/gnome-backdrop`) that pastes under the pointer, catches `Esc` while recording and blurs behind the pill.
