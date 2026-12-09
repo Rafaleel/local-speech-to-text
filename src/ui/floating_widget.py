@@ -1,4 +1,6 @@
-from PySide6.QtCore import Qt, Signal, QTimer, QElapsedTimer, QSize, QRect, QRectF, QPointF
+import sys
+
+from PySide6.QtCore import Qt, Signal, QTimer, QElapsedTimer, QSize, QPoint, QRect, QRectF, QPointF
 
 from PySide6.QtGui import (
     QColor, QPainter, QBrush, QPen, QIcon, QPixmap, QAction, QLinearGradient, QPainterPath, QPolygonF
@@ -76,9 +78,10 @@ class ThemedButton(QPushButton):
         skin.button(painter, QRectF(self.rect()), self.kind, t, state)
         size = self.iconSize()
         shift = 1 if state.pressed else 0
-        self.icon().paint(painter, QRect((self.width() - size.width()) // 2,
-                                         (self.height() - size.height()) // 2 + shift,
-                                         size.width(), size.height()))
+        if self.kind == "record" or skin.trail_icons:
+            self.icon().paint(painter, QRect((self.width() - size.width()) // 2,
+                                             (self.height() - size.height()) // 2 + shift,
+                                             size.width(), size.height()))
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(t["focus"]), 1.5))
@@ -142,7 +145,6 @@ class FloatingPillWidget(QWidget):
 
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setObjectName("FloatingPill")
-        self.setWindowRole("voice-to-text-pill")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -246,6 +248,8 @@ class FloatingPillWidget(QWidget):
         self.body.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.status_label = QLabel(self.body)
         self.status_label.setObjectName("StatusText")
+        self.status_label.setWordWrap(True)
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.body.addWidget(self.status_label)
 
         self.audio_panel = QWidget(self.body)
@@ -265,7 +269,7 @@ class FloatingPillWidget(QWidget):
 
         self.trailing_controls = QStackedWidget(self)
         self.btn_cancel = self._button(
-            "close", "Descartar gravação (Esc)", self.cancel_recording_requested.emit
+            "close", "Descartar gravação", self.cancel_recording_requested.emit
         )
         self.trailing_controls.addWidget(self.btn_cancel)
         self.btn_more = self._button("more", "Mais opções", lambda: None)
@@ -295,6 +299,7 @@ class FloatingPillWidget(QWidget):
 
     def _apply_skin_geometry(self):
         skin = skins.skin_for(themes.active())
+        self._apply_window_role()
         self.setFixedSize(*skin.size)
         self.controls.setContentsMargins(*skin.margins)
         self.controls.setSpacing(skin.spacing)
@@ -305,6 +310,20 @@ class FloatingPillWidget(QWidget):
             button.setFixedSize(skin.trail, skin.trail)
         self.audio_layout.setContentsMargins(skin.audio_margins[0], 0, skin.audio_margins[1], 0)
         self.controls.activate()  # lay out now so painting never uses stale geometry
+
+    def _apply_window_role(self):
+        # The GNOME extension blurs the whole rectangle behind the exact role "voice-to-text-pill".
+        # Only the glass pill fills it; on shaped skins the blur shows around them (S.T.A.L.K.E.R. antenna).
+        role = "voice-to-text-pill" if themes.active()["style"] == "glass" else "voice-to-text-pill-solid"
+        # Qt on Windows drops window roles; without this the pill would be remapped every time.
+        if sys.platform == "win32" or role == self.windowRole():
+            return
+        visible = self.isVisible()
+        if visible:
+            self.hide()  # the compositor reads the role again when the window is mapped
+        self.setWindowRole(role)
+        if visible:
+            self.show()
 
     def _show_error(self):
         QMessageBox.warning(self, "Detalhes do erro", self._error_detail)
@@ -331,7 +350,9 @@ class FloatingPillWidget(QWidget):
         label = "Parar e transcrever" if recording else "Ditar (Ctrl+Espaço)"
         self.btn_record.setToolTip(label)
         self.btn_record.setAccessibleName(label)
-        self.body.setCurrentWidget(self.audio_panel if recording else self.status_label)
+        # While recording the body shows the waveform, unless there is something to tell.
+        hint = message if recording and message not in ("", "Gravando...") else ""
+        self.body.setCurrentWidget(self.audio_panel if recording and not hint else self.status_label)
         self.trailing_controls.setCurrentWidget(self.btn_cancel if recording else self.btn_more)
         self.detail_action.setVisible(state == "error")
         self.retry_action.setVisible(False)
@@ -342,6 +363,9 @@ class FloatingPillWidget(QWidget):
             self._blink = True
             self._blink_timer.start()
         if recording:
+            self.status_label.setText(hint)
+            self.status_label.setToolTip(hint)
+            self.status_label.setAccessibleName(hint or "Gravando")
             if previous != "recording":
                 self._elapsed.start()
                 self.waveform_widget.start_animating()
@@ -385,6 +409,14 @@ class FloatingPillWidget(QWidget):
         y = screen.bottom() - self.height() - 70
         self.move(x, y)
 
+    def _clock_text_rect(self) -> QRectF:
+        """Where the timer digits sit in pill coordinates (the label itself spans the full height)."""
+        metrics = self.clock.fontMetrics()
+        box = QRectF(self.clock.geometry()).translated(QPointF(self.audio_panel.mapTo(self, QPoint(0, 0))))
+        height = metrics.height() + 4
+        return QRectF(box.left(), box.center().y() - height / 2,
+                      metrics.horizontalAdvance(self.clock.text()), height)
+
     def paintEvent(self, event):
         t = themes.active()
         skin = skins.skin_for(t)
@@ -394,11 +426,17 @@ class FloatingPillWidget(QWidget):
             state=self.status_state, rec=self.status_state == "recording", phase=self._activity_phase,
             blink=self._blink, ms=self._clock.elapsed(), w=self.width(), h=self.height(),
             track=QRectF(self.body.geometry()),
+            hint=self.status_state == "recording" and self.body.currentWidget() is self.status_label,
+            # for skins that draw the voice across the whole pill instead of in the waveform box
+            levels=self.waveform_widget._levels,
+            clock=self._clock_text_rect(),
         )
-        skin.body(painter, ctx, t)
-        if ctx.state != "recording":
-            skin.status(painter, ctx, t)
-        painter.end()
+        try:
+            skin.body(painter, ctx, t)
+            if ctx.state != "recording":
+                skin.status(painter, ctx, t)
+        finally:
+            painter.end()  # an unfinished painter crashes the next paint
 
     # Dragging logic with Wayland support via startSystemMove
     def mousePressEvent(self, event):

@@ -1,0 +1,43 @@
+; Inno Setup script. Build the app with PyInstaller first (see .github/workflows/windows.yml).
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+
+[Setup]
+AppId={{6CDE4663-DD9E-490E-891F-A69DF386B8A0}
+AppName=Voice to Text
+AppVersion={#AppVersion}
+; Per-user install: no administrator prompt.
+PrivilegesRequired=lowest
+DefaultDirName={localappdata}\Programs\Voice to Text
+DisableProgramGroupPage=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+SetupIconFile=..\..\build\voice-to-text.ico
+UninstallDisplayIcon={app}\voice-to-text.exe
+OutputDir=..\..\build\installer
+OutputBaseFilename=voice-to-text-setup-{#AppVersion}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Languages]
+Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+Name: "startup"; Description: "{cm:AutoStartProgram,Voice to Text}"; Flags: unchecked
+
+[Files]
+Source: "..\..\build\dist\voice-to-text\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{userprograms}\Voice to Text"; Filename: "{app}\voice-to-text.exe"
+Name: "{userdesktop}\Voice to Text"; Filename: "{app}\voice-to-text.exe"; Tasks: desktopicon
+Name: "{userstartup}\Voice to Text"; Filename: "{app}\voice-to-text.exe"; Tasks: startup
+
+[Run]
+Filename: "{app}\voice-to-text.exe"; Description: "{cm:LaunchProgram,Voice to Text}"; Flags: nowait postinstall skipifsilent
+
+; The history lives in %LOCALAPPDATA%\voice-to-text and is deliberately left behind on uninstall.

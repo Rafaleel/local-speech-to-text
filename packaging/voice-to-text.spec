@@ -9,6 +9,7 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 datas = [
     (os.path.join(ROOT, "assets", "check.svg"), "assets"),
     (os.path.join(ROOT, "assets", "chevron.png"), "assets"),
+    *((os.path.join(ROOT, "assets", name), "assets") for name in ("hex_off.svg", "hex_on.svg", "orb_off.svg", "orb_on.svg")),
     (os.path.join(ROOT, "assets", "icon.svg"), "assets"),
     (os.path.join(ROOT, "src", "audio", "beep_up.wav"), os.path.join("src", "audio")),
     (os.path.join(ROOT, "src", "audio", "beep_down.wav"), os.path.join("src", "audio")),
@@ -22,14 +23,18 @@ binaries = collect_dynamic_libs("ctranslate2")
 import glob
 import site
 
+lib_dir, lib_pattern = ("bin", "*.dll") if sys.platform == "win32" else ("lib", "*.so*")
+
 for sp in site.getsitepackages():
-    for lib in glob.glob(os.path.join(sp, "nvidia", "*", "lib", "*.so*")):
+    for lib in glob.glob(os.path.join(sp, "nvidia", "*", lib_dir, lib_pattern)):
         binaries.append((lib, os.path.relpath(os.path.dirname(lib), sp)))
 
 hiddenimports = collect_submodules("pynput")
 if sys.platform.startswith("linux"):
     # pynput selects its backend dynamically and discovery can run without X11.
     hiddenimports += ["pynput.keyboard._xorg", "pynput.mouse._xorg"]
+elif sys.platform == "win32":
+    hiddenimports += ["pynput.keyboard._win32", "pynput.mouse._win32"]
 
 a = Analysis(
     [os.path.join(ROOT, "main.py")],
@@ -49,6 +54,7 @@ exe = EXE(
     exclude_binaries=True,
     name="voice-to-text",
     console=False,
+    icon=os.environ.get("VTT_ICON") or None,  # .ico for the Windows executable
     strip=False,
     upx=False,
 )

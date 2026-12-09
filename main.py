@@ -2,6 +2,16 @@ import os
 import sys
 from pathlib import Path
 
+
+def ensure_streams():
+    """A windowed Windows build has no stdout/stderr; download progress bars crash on that."""
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+
+
+ensure_streams()
+
 # On Linux Wayland/GNOME, force xcb (XWayland) for window positioning
 if sys.platform == "linux" and os.environ.get("WAYLAND_DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
@@ -16,7 +26,7 @@ from src.audio.audio_cues import (
 from src.db.database import DatabaseManager
 from src.audio.recorder import AudioRecorder
 from src.engine.stt_engine import TranscribeWorker, ModelManager
-from src.utils.injector import TextInjector
+from src.utils.injector import PASTE_DELAY_MS, TextInjector, is_wayland
 from src.utils.hotkey import GlobalHotkeyListener
 from src.ui import themes
 from src.ui.styles import build_qss
@@ -97,6 +107,7 @@ class VoiceToTextApp(QObject):
             on_start_recording=self.start_recording,
             on_stop_recording=self.stop_recording,
             on_cancel_recording=self.cancel_recording,
+            on_cancel_pending=self.show_cancel_pending,
             mode=hotkey_mode,
             combination_str="<ctrl>+<space>"
         )
@@ -128,12 +139,14 @@ class VoiceToTextApp(QObject):
     @Slot()
     def start_recording(self):
         if self.review_dialog is not None or self.recorder.is_recording:
+            self.hotkey_listener.sync_recording(self.recorder.is_recording)
             return
         if self.transcribe_worker is not None:
             print(
                 "[Main] Previous transcription still in progress...",
                 flush=True
             )
+            self.hotkey_listener.sync_recording(False)
             return
 
         self.vram_unload_timer.stop()
@@ -145,7 +158,9 @@ class VoiceToTextApp(QObject):
                 "error", f"Não foi possível abrir o microfone. {error}"
             )
             self._manage_vram_offload()
+            self.hotkey_listener.sync_recording(False)
             return
+        self.hotkey_listener.sync_recording(True)
         self.retry_audio = None
         self.floating_pill.set_status("recording", "Gravando...")
 
@@ -158,6 +173,7 @@ class VoiceToTextApp(QObject):
             return
 
         self.recorder.stop_recording()
+        self.hotkey_listener.sync_recording(False)
         self.floating_pill.set_status("idle", "Gravação cancelada")
         print("[Main] Recording cancelled by user (ESC).", flush=True)
 
@@ -165,6 +181,14 @@ class VoiceToTextApp(QObject):
             play_cancel_sound()
 
         self.status_reset_timer.start(2500)
+
+    @Slot(bool)
+    def show_cancel_pending(self, pending: bool):
+        if self.recorder.is_recording:
+            self.floating_pill.set_status(
+                "recording",
+                "Pressione Esc de novo para cancelar" if pending else "Gravando..."
+            )
 
     @Slot()
     def stop_recording(self):
@@ -175,6 +199,7 @@ class VoiceToTextApp(QObject):
             play_stop_sound()
 
         audio_data = self.recorder.stop_recording()
+        self.hotkey_listener.sync_recording(False)
 
         if len(audio_data) == 0 or (len(audio_data) / 16000) < 0.5:
             self.floating_pill.set_status("idle", "Áudio muito curto")
@@ -269,6 +294,9 @@ class VoiceToTextApp(QObject):
         self.review_dialog = None
 
     def _deliver_transcription(self, text, language, duration, *, copy=False):
+        # copy=True comes from the review dialog, which holds the focus: never paste then.
+        paste = not copy and self.db.get_setting("auto_paste", "true") == "true"
+        copy = copy or paste or self.db.get_setting("copy_to_clipboard", "true") == "true"
         if text:
             save = self.db.get_setting("save_history", "true") == "true"
             if save:
@@ -278,15 +306,17 @@ class VoiceToTextApp(QObject):
                     self.floating_pill.set_status(
                         "error", f"Não foi possível salvar no histórico. {error}"
                     )
-                    if copy or self.db.get_setting("copy_to_clipboard", "true") == "true":
+                    if copy:
                         TextInjector.copy_to_clipboard(text)
                     return
                 if self.history_window.isVisible():
                     self.history_window.refresh_history()
-            if copy or self.db.get_setting("copy_to_clipboard", "true") == "true":
+            if copy:
                 copied = TextInjector.copy_to_clipboard(text)
                 if copied:
                     self.floating_pill.set_status("success", "Texto copiado")
+                    if paste:
+                        QTimer.singleShot(PASTE_DELAY_MS, self._paste_transcription)
                 else:
                     message = (
                         "Texto salvo no histórico, mas não foi possível copiar."
@@ -302,6 +332,16 @@ class VoiceToTextApp(QObject):
 
         if self.floating_pill.status_state != "error":
             self.status_reset_timer.start(3000)
+
+    @Slot()
+    def _paste_transcription(self):
+        if self.floating_pill.status_state != "success":  # e.g. a new recording started
+            return
+        result = TextInjector.paste_at_pointer(self.floating_pill)
+        message = "Texto colado" if result == "pasted" else "Texto copiado"
+        if result == "unavailable" and is_wayland():
+            message = "Texto copiado (extensão inativa)"
+        self.floating_pill.set_status("success", message)
 
     @Slot()
     def _reset_pill_status(self):

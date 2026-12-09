@@ -9,6 +9,15 @@ import numpy as np
 from PySide6.QtCore import QThread, Signal
 
 
+def nvidia_library_files(search_dirs: list, platform: str) -> list:
+    """Libraries shipped by the pip NVIDIA wheels (DLLs in bin on Windows)."""
+    folder, pattern = ("bin", "*.dll") if platform == "win32" else ("lib", "*.so*")
+    return [
+        lib for sp in search_dirs
+        for lib in sorted(glob.glob(os.path.join(sp, "nvidia", "*", folder, pattern)))
+    ]
+
+
 def _load_nvidia_libraries():
     """Dynamically load NVIDIA libraries (cublas, cudnn) installed via pip."""
     try:
@@ -17,16 +26,17 @@ def _load_nvidia_libraries():
         search_dirs = list(site.getsitepackages())
         if getattr(sys, "frozen", False):
             search_dirs.insert(0, sys._MEIPASS)
-        for sp in search_dirs:
-            nvidia_dir = os.path.join(sp, "nvidia")
-            if os.path.exists(nvidia_dir):
-                for lib_file in glob.glob(
-                    os.path.join(nvidia_dir, "*/lib/*.so*")
-                ):
-                    try:
-                        ctypes.CDLL(lib_file)
-                    except Exception:
-                        pass
+        libraries = nvidia_library_files(search_dirs, sys.platform)
+        if sys.platform == "win32":
+            # CTranslate2 loads these by name later, so their folders must be searchable.
+            for folder in {os.path.dirname(lib) for lib in libraries}:
+                os.add_dll_directory(folder)
+                os.environ["PATH"] = folder + os.pathsep + os.environ["PATH"]
+        for lib_file in libraries:
+            try:
+                ctypes.CDLL(lib_file)
+            except Exception:
+                pass
     except Exception:
         pass
 

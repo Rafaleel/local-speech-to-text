@@ -1,0 +1,57 @@
+name: Windows installer
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt pyinstaller nvidia-cublas-cu12 "nvidia-cudnn-cu12>=9,<10"
+      - name: Run tests
+        run: python -m unittest discover -s tests
+      - name: Build the app
+        env:
+          VTT_ICON: ${{ github.workspace }}\build\voice-to-text.ico
+        run: |
+          python packaging/windows/make_ico.py build/voice-to-text.ico
+          pyinstaller --noconfirm --clean --distpath build/dist --workpath build/work packaging/voice-to-text.spec
+      - name: Check that the app starts
+        shell: pwsh
+        run: |
+          $app = Start-Process build/dist/voice-to-text/voice-to-text.exe -PassThru
+          Start-Sleep -Seconds 30
+          if ($app.HasExited) { throw "The app exited with code $($app.ExitCode)" }
+          Stop-Process -Id $app.Id -Force
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          function Find-Iscc { Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          $iscc = Find-Iscc
+          if (-not $iscc) {  # the runner image normally ships Inno Setup
+            choco install innosetup --yes --no-progress
+            $iscc = Find-Iscc
+          }
+          if (-not $iscc) { throw "ISCC.exe not found" }
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.0.$env:GITHUB_RUN_NUMBER" }
+          & $iscc.FullName "/DAppVersion=$version" packaging/windows/installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-to-text-windows-installer
+          path: build/installer/*.exe
+          if-no-files-found: error
+          compression-level: 0

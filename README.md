@@ -2,7 +2,7 @@
 
 A desktop dictation app written in **Python (PySide6)**. Press a global hotkey, speak, and the text is transcribed by the **Whisper** model (through `faster-whisper`) running **100% locally** on your machine, on an NVIDIA GPU (CUDA) or on the CPU. Nothing is sent to the cloud.
 
-The app lives in a small floating **pill** that you can drag anywhere. You can reskin the whole app with **8 themes**, from a glass pill to an old Soviet field radio.
+The app lives in a small floating **pill** that you can drag anywhere. You can reskin the whole app with **10 themes**, from Apollo's kithara to an old Soviet field radio.
 
 > **Note:** the app's interface text is currently in Brazilian Portuguese. The code, commits and this documentation are in English.
 
@@ -16,7 +16,8 @@ Pick a theme in the **Temas** tab and the whole app changes instantly. Each them
 
 | | |
 | :---: | :---: |
-| **Glass**: the default dark translucent pill<br>![Glass](docs/images/pill-glass.png) | **Terminal CLI**: a terminal window with a blinking cursor<br>![Terminal CLI](docs/images/pill-terminal.png) |
+| **Apollo's Kithara**: the default. An obsidian and gold kithara: the tortoise shell records, the voice plays the strings and the plectrum opens the menu<br>![Apollo's Kithara](docs/images/pill-kithara.png) | **Armillary Sphere**: a lapis-lazuli plaque with a silver armillary sphere; the voice moves the ecliptic and the sun walks the zodiac while transcribing<br>![Armillary Sphere](docs/images/pill-armillary.png) |
+| **Glass**: a dark translucent pill<br>![Glass](docs/images/pill-glass.png) | **Terminal CLI**: a terminal window with a blinking cursor<br>![Terminal CLI](docs/images/pill-terminal.png) |
 | **FUI / HUD**: a cyan sci-fi panel with targeting brackets<br>![FUI / HUD](docs/images/pill-hud.png) | **Real Wood**: grained wood with brass knobs and screws<br>![Real Wood](docs/images/pill-wood.png) |
 | **Luminous Eco**: glowing leaves and orb buttons<br>![Luminous Eco](docs/images/pill-eco.png) | **Lo-fi**: a cassette tape with spinning reels<br>![Lo-fi](docs/images/pill-lofi.png) |
 | **RPG Pixel Art**: a stair-stepped dialog box with pixel icons<br>![RPG Pixel Art](docs/images/pill-rpg.png) | **S.T.A.L.K.E.R.**: an old Soviet field radio with antenna, tuning dial and knurled knob<br>![S.T.A.L.K.E.R.](docs/images/pill-stalker.png) |
@@ -35,7 +36,7 @@ The same window under the **S.T.A.L.K.E.R.** theme:
 | :---: | :---: |
 | ![History (S.T.A.L.K.E.R.)](docs/images/window-history-stalker.png) | ![Themes (S.T.A.L.K.E.R.)](docs/images/window-themes-stalker.png) |
 
-*These screenshots are rendered by the app itself (offscreen), so translucent areas show a flat backdrop. Real background blur needs the optional GNOME extension described in the "Background blur on GNOME" section below.*
+*These screenshots are rendered by the app itself (offscreen), so translucent areas show a flat backdrop. Real background blur needs the optional GNOME extension described in the "GNOME extension" section below.*
 
 ---
 
@@ -43,12 +44,12 @@ The same window under the **S.T.A.L.K.E.R.** theme:
 
 - **Local, private transcription**: `faster-whisper` with the `base`, `small`, `large-v3-turbo` and `large-v3` models, on CUDA or CPU.
 - **Floating pill**: a draggable, frameless widget with purely visual status indicators (ready, recording, transcribing, success, error). Double-click it to open the history.
-- **8 themes**: Glass, Terminal CLI, FUI/HUD, Real Wood, Luminous Eco, Lo-fi, RPG Pixel Art and S.T.A.L.K.E.R. Themes change the pill, the main window, the menus and the icons, and are applied live.
-- **Global hotkey**: `Ctrl + Space` toggles recording (or hold to talk, see the settings). `Esc` discards the current recording.
+- **10 themes**: Apollo's Kithara (the default), Armillary Sphere, Glass, Terminal CLI, FUI/HUD, Real Wood, Luminous Eco, Lo-fi, RPG Pixel Art and S.T.A.L.K.E.R. Themes change the pill, the main window, the menus and the icons, and are applied live.
+- **Global hotkey**: `Ctrl + Space` toggles recording (or hold to talk, see the settings). Pressing `Esc` twice (within 3 seconds) discards the current recording.
 - **Live waveform and timer** while recording, drawn in the style of the active theme.
 - **Sound cues** when recording starts, stops or is canceled (can be turned off).
 - **Microphone choice**, with a **Check microphone** button to confirm the device opens correctly.
-- **Auto-copy to the clipboard**, with an optional **review and edit** step before copying.
+- **Auto-paste under the mouse pointer**: when the text is ready, the app clicks where the pointer is and pastes (can be turned off). Otherwise it is copied to the clipboard, with an optional **review and edit** step before copying.
 - **History**: transcriptions are stored in a local SQLite database with instant search, edit, export to a UTF-8 text file, delete with undo, and load-more paging.
 - **Dictation vocabulary**: add names, acronyms and technical terms that Whisper receives as hints.
 - **Smart VRAM management**: keep the model loaded for instant transcription, or unload it after an idle time (5 s, 15 s, 30 s or immediately).
@@ -83,10 +84,10 @@ The theme you choose is saved in the database (`theme` setting) and restored the
 - **The pill is redrawn per theme**: each theme has its own "skin" (`src/ui/skins.py`) that paints the case, buttons, status indicators and waveform. Size and layout change with the theme.
 - **Status is visual, not textual**: the pill no longer shows sentences. Transcribing is a glow that grows from the center of the pill, success is a check mark and errors are an "!". The full text is still available as a tooltip and as the accessible name.
 - **Flat, quiet buttons**: no more boxes around the record and "more" buttons. Each skin draws its own button faces, and the focus box only appears when you navigate with the keyboard.
-- **New app icon**: a glass pill with the record knob, a waveform, lines of transcribed text and the theme colors.
+- **New app icon**: Ariadne's ball of thread in gold on obsidian, its thread running out as a voice wave.
 - **Dictation and settings**: microphone selection and check, dictation vocabulary, optional review before copying, an option to keep no local history, performance profiles, retry after a failure, and edit/export for history items.
 - **Standalone build**: `packaging/build.sh` builds a self-contained app (with the CUDA 12 runtime), installs it for the current user and adds it to the app menu.
-- **Optional GNOME backdrop extension** (`packaging/gnome-backdrop`) that blurs what is behind the pill.
+- **Optional GNOME extension** (`packaging/gnome-backdrop`) that pastes under the pointer, catches `Esc` while recording and blurs behind the pill.
 - **Tests**: new UI and pipeline regression tests, including one that renders every theme in every pill state.
 
 ---
@@ -107,8 +108,8 @@ The theme you choose is saved in the database (`theme` setting) and restored the
 | **`src/ui/styles.py`** | The QSS template for the whole app. `build_qss(theme)` renders it with the colors and fonts of the chosen theme. |
 | **`src/ui/history_window.py`** | The main window with three tabs: **History**, **Settings** and **Themes**. |
 | **`src/utils/hotkey.py`** | Global hotkey manager: a `pynput` listener in a dedicated thread plus a UDP server on port `15324` for Wayland. |
-| **`src/utils/injector.py`** | Copies the transcribed text to the clipboard through `QClipboard`. |
-| **`packaging/`** | `build.sh` and the PyInstaller spec for the standalone app, and the optional GNOME backdrop extension. |
+| **`src/utils/injector.py`** | Copies the transcribed text through `QClipboard` and pastes it under the pointer (GNOME extension on Wayland, `pynput` on X11 and Windows). |
+| **`packaging/`** | `build.sh` and the PyInstaller spec for the standalone app, and the optional GNOME extension. |
 | **`tests/`** | Regression tests for the pipeline, the UI and the themes. |
 
 ---
@@ -165,8 +166,8 @@ Use `packaging/build.sh --no-install` to only build, without installing.
 
 1. Open the app. The pill appears on screen (bottom center by default).
 2. Press **`Ctrl + Space`** (or click the microphone button) to start recording, and press it again to stop. In *hold to talk* mode, keep the keys pressed while you speak.
-3. Press **`Esc`** (or the **X** button) while recording to discard it.
-4. When you stop, the audio is transcribed. The text is copied to the clipboard and saved in the history.
+3. Press **`Esc`** twice within 3 seconds (or click the **X** button once) while recording to discard it.
+4. When you stop, the audio is transcribed. The text is copied to the clipboard, saved in the history and pasted under the mouse pointer. Nothing is clicked if the pointer is over the pill or when review before copying is on; on GNOME and Windows it also skips the desktop and system bars (X11 does not detect them). On Wayland this needs the GNOME extension; X11 terminals are not detected, so paste there with `Ctrl+Shift+V`.
 
 Pill controls:
 
@@ -207,22 +208,38 @@ The script sends a `TOGGLE` packet to the app over UDP (`127.0.0.1:15324`).
 
 ---
 
-## Background blur on GNOME (optional)
+## Windows
 
-A Qt application can make its window translucent, but on GNOME it cannot ask the compositor to blur what is behind it. The optional **Voice to Text Backdrop** extension does that for the pill only, so the translucent themes get a real frosted-glass look. It targets **GNOME Shell 51**.
+Run `voice-to-text-setup-<version>.exe`. It installs for the current user (no administrator prompt), adds a Start menu entry and offers a desktop shortcut and start with Windows. It includes the NVIDIA libraries, so a supported GPU works out of the box (otherwise the CPU is used); the speech model is downloaded on first use. History and settings live in `%LOCALAPPDATA%\voice-to-text` and survive uninstalling. The installer is not code-signed, so SmartScreen warns about it.
+
+The installer is built by the **Windows installer** GitHub Actions workflow (pull requests, `v*` tags or manual run) and published as a workflow artifact.
+
+Limits: `Esc` also reaches the focused program, and Windows blocks pasting into programs running as administrator. **Not yet verified on real Windows hardware.**
+
+---
+
+## GNOME extension (paste, Esc and blur)
+
+On GNOME/Wayland an app cannot click, type, or see keys pressed in other windows, so the repository ships a small extension (**Voice to Text Backdrop**, GNOME Shell 51). It:
+
+- clicks under the pointer and pastes the transcription (`Ctrl+Shift+V` in known terminals);
+- holds `Esc` while a recording is running, so the double-`Esc` cancel works over any window (the focused app does not receive it meanwhile);
+- blurs what is behind the pill (Glass theme only; the other skins have their own shapes).
+
+Any program on your session bus can ask it to click and paste, or to hold `Esc`.
 
 ```bash
-gnome-extensions pack --out-dir=/tmp packaging/gnome-backdrop
-gnome-extensions install /tmp/voice-to-text-backdrop@local.shell-extension.zip
+gnome-extensions pack --force --out-dir=/tmp packaging/gnome-backdrop
+gnome-extensions install --force /tmp/voice-to-text-backdrop@local.shell-extension.zip
 ```
 
-On a first installation, log out and back in so GNOME Shell discovers the extension. Then enable it in the **Extensions** app or with:
+Log out and back in after installing **or updating** it, then enable it in the **Extensions** app or with:
 
 ```bash
 gnome-extensions enable voice-to-text-backdrop@local
 ```
 
-Without the extension, the pill simply uses its translucent surface.
+Without the extension the text is only copied to the clipboard, `Esc` works only when an X11 window or the app itself has focus, and the pill uses a plain translucent surface.
 
 ---
 

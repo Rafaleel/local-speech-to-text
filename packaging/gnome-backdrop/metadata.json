@@ -1,7 +1,7 @@
 {
   "uuid": "voice-to-text-backdrop@local",
   "name": "Voice to Text Backdrop",
-  "description": "Blurs the desktop directly behind the Voice to Text recording pill.",
+  "description": "Voice to Text helper: blurs behind the recording pill, pastes under the pointer and catches Esc while recording.",
   "shell-version": ["51"],
-  "version": 1
+  "version": 2
 }

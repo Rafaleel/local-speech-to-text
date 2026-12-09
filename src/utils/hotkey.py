@@ -3,6 +3,7 @@ import threading
 import time
 from typing import Callable, Optional
 from PySide6.QtCore import QObject, Signal
+from src.utils.injector import ExtensionEscape, is_wayland
 
 try:
     from pynput import keyboard
@@ -17,6 +18,9 @@ class GlobalHotkeyListener(QObject):
     start_recording_signal = Signal()
     stop_recording_signal = Signal()
     cancel_recording_signal = Signal()
+    cancel_pending_signal = Signal(bool)
+
+    CANCEL_CONFIRM_SECONDS = 3.0
 
     def __init__(
         self,
@@ -24,7 +28,8 @@ class GlobalHotkeyListener(QObject):
         on_stop_recording: Optional[Callable[[], None]] = None,
         on_cancel_recording: Optional[Callable[[], None]] = None,
         mode: str = "toggle",
-        combination_str: str = "<ctrl>+<space>"
+        combination_str: str = "<ctrl>+<space>",
+        on_cancel_pending: Optional[Callable[[bool], None]] = None
     ):
         """
         :param mode: 'toggle' or 'hold' (hold key while talking)
@@ -37,6 +42,8 @@ class GlobalHotkeyListener(QObject):
             self.stop_recording_signal.connect(on_stop_recording)
         if on_cancel_recording:
             self.cancel_recording_signal.connect(on_cancel_recording)
+        if on_cancel_pending:
+            self.cancel_pending_signal.connect(on_cancel_pending)
 
         self.mode = mode
 
@@ -47,6 +54,11 @@ class GlobalHotkeyListener(QObject):
         self.current_keys = set()
         self._toggle_key_latched = False
         self._hold_stop_timer: Optional[threading.Timer] = None
+        self._hold_active = False  # the recording is being held by the combination
+        self._cancel_armed_at: Optional[float] = None
+        self._cancel_timer: Optional[threading.Timer] = None
+        self._esc_down = False
+        self.extension: Optional[ExtensionEscape] = None
 
         # UDP socket server for Wayland compatibility
         self._udp_thread = None
@@ -108,14 +120,56 @@ class GlobalHotkeyListener(QObject):
                 pass
             self._hold_stop_timer = None
 
+    def request_cancel(self):
+        """First call arms the cancel; a second one in time performs it."""
+        if not self.is_recording:
+            return
+        now = time.monotonic()
+        armed_at = self._cancel_armed_at
+        self._clear_pending_cancel()
+        if armed_at is not None and now - armed_at <= self.CANCEL_CONFIRM_SECONDS:
+            self._trigger_cancel()
+            return
+        self._cancel_armed_at = now
+        self._cancel_timer = threading.Timer(
+            self.CANCEL_CONFIRM_SECONDS, self._expire_cancel
+        )
+        self._cancel_timer.daemon = True
+        self._cancel_timer.start()
+        self.cancel_pending_signal.emit(True)
+
+    def _expire_cancel(self):
+        if self._cancel_armed_at is not None:
+            self._clear_pending_cancel()
+            self.cancel_pending_signal.emit(False)
+
+    def _clear_pending_cancel(self):
+        if self._cancel_timer is not None:
+            self._cancel_timer.cancel()
+            self._cancel_timer = None
+        self._cancel_armed_at = None
+
+    def sync_recording(self, recording: bool):
+        """Follow the recorder, which the pill can start and stop on its own."""
+        self._clear_pending_cancel()
+        self.is_recording = recording
+        if not recording:
+            self._hold_active = False
+            self._cancel_hold_stop_timer()
+        if self.extension is not None:
+            self.extension.set_recording(recording)
+
     def _trigger_start(self):
         if not self.is_recording:
+            self._clear_pending_cancel()
             self.is_recording = True
             print("[HotkeyListener] Emitting START signal", flush=True)
             self.start_recording_signal.emit()
 
     def _trigger_stop(self):
         if self.is_recording:
+            self._clear_pending_cancel()
+            self._hold_active = False
             self.is_recording = False
             print("[HotkeyListener] Emitting STOP signal", flush=True)
             self.stop_recording_signal.emit()
@@ -124,14 +178,19 @@ class GlobalHotkeyListener(QObject):
         if self.is_recording:
             self._cancel_hold_stop_timer()
             self.is_recording = False
+            self._hold_active = False
             self._toggle_key_latched = False
             print("[HotkeyListener] Emitting CANCEL signal", flush=True)
             self.cancel_recording_signal.emit()
 
     def _on_press(self, key):
-        if key == keyboard.Key.esc and self.is_recording:
-            self._trigger_cancel()
-            return
+        if key == keyboard.Key.esc:
+            if self._esc_down:  # auto-repeat of a held key
+                return
+            self._esc_down = True
+            if self.is_recording:
+                self.request_cancel()
+                return
 
         self.current_keys.add(key)
 
@@ -148,6 +207,7 @@ class GlobalHotkeyListener(QObject):
                 self._cancel_hold_stop_timer()
                 if not self.is_recording:
                     self._trigger_start()
+                self._hold_active = True
 
     def _confirm_stop_hold(self):
         if self.mode == "hold" and self.is_recording:
@@ -155,13 +215,15 @@ class GlobalHotkeyListener(QObject):
                 self._trigger_stop()
 
     def _on_release(self, key):
+        if key == keyboard.Key.esc:
+            self._esc_down = False
         if key in self.current_keys:
             self.current_keys.remove(key)
 
         if not self._is_combination_pressed():
             self._toggle_key_latched = False
 
-        if self.mode == "hold" and self.is_recording:
+        if self.mode == "hold" and self.is_recording and self._hold_active:
             if (
                 key in self.target_keys_flat or
                 not self._is_combination_pressed()
@@ -175,6 +237,8 @@ class GlobalHotkeyListener(QObject):
 
     def start(self):
         self._start_udp_listener()
+        if is_wayland() and self.extension is None:
+            self.extension = ExtensionEscape(self.request_cancel)
 
         if not PYNPUT_AVAILABLE or keyboard is None:
             print(
@@ -271,7 +335,7 @@ class GlobalHotkeyListener(QObject):
                     if self.is_recording:
                         self._trigger_stop()
                 elif command == "CANCEL":
-                    self._trigger_cancel()
+                    self.request_cancel()
 
             except socket.timeout:
                 continue
@@ -282,6 +346,9 @@ class GlobalHotkeyListener(QObject):
             self._udp_socket.close()
 
     def stop(self):
+        self._clear_pending_cancel()
+        if self.extension is not None:
+            self.extension.set_recording(False)
         self._udp_running = False
         if self._udp_thread:
             self._udp_thread.join(timeout=2.0)

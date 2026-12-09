@@ -2,17 +2,50 @@ from datetime import datetime, timezone
 from pathlib import Path
 from sqlite3 import Error as DatabaseError
 import sounddevice as sd
-from PySide6.QtCore import Qt, Signal, QSize
+from PySide6.QtCore import Qt, Signal, QSize, QRectF
 from PySide6.QtGui import QKeySequence, QShortcut, QPixmap, QPainter, QColor, QIcon
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QScrollArea, QStackedWidget,
     QPushButton, QLabel, QTabBar, QWidget, QGridLayout,
     QButtonGroup, QComboBox, QCheckBox, QMessageBox, QMenu, QFileDialog, QInputDialog
 )
-from src.ui import themes
+from src.ui import skins, themes
 from src.ui.floating_widget import create_icon
 from src.db.database import DatabaseManager
 from src.utils.injector import TextInjector
+
+
+def _paint_skin_hook(widget, hook, data):
+    t = themes.active()
+    skin = skins.skin_for(t)
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, skin.antialias)
+    try:
+        getattr(skin, hook)(painter, QRectF(widget.rect()), t, data() if callable(data) else data)
+    finally:
+        painter.end()  # an unfinished painter crashes the next paint
+
+
+class SkinPainted(QWidget):
+    """Styled widget that lets the active skin paint an ornament over its background."""
+
+    def __init__(self, hook, data=None, parent=None):
+        super().__init__(parent)
+        self.hook, self.data = hook, data
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)  # keep the stylesheet background
+
+    def paintEvent(self, event):
+        _paint_skin_hook(self, self.hook, self.data)
+
+
+class SkinPaintedLabel(QLabel):
+    def __init__(self, text, hook, data=None, parent=None):
+        super().__init__(text, parent)
+        self.hook, self.data = hook, data
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        _paint_skin_hook(self, self.hook, self.data)
 
 
 class HistoryWindow(QDialog):
@@ -36,10 +69,10 @@ class HistoryWindow(QDialog):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        header = QWidget(self)
+        header = SkinPainted("header", self._active_tab_rect, self)
         header.setObjectName("WorkspaceHeader")
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(24, 13, 24, 13)
+        self.header_layout = header_layout
         header_layout.setSpacing(8)
         self.brand_icon = QLabel(header)
         self.brand_icon.setPixmap(create_icon("mic", themes.active()["accent"]).pixmap(20, 20))
@@ -61,6 +94,8 @@ class HistoryWindow(QDialog):
         shortcut.setAccessibleName("Atalho de gravação: Ctrl mais Espaço")
         header_layout.addWidget(shortcut)
         main_layout.addWidget(header)
+        self.tabs.currentChanged.connect(header.update)
+        self._apply_header_pad()
 
         self.pages = QStackedWidget(self)
         self.pages.setObjectName("MainArea")
@@ -255,6 +290,8 @@ class HistoryWindow(QDialog):
         self.chk_clipboard.setChecked(
             self.db.get_setting("copy_to_clipboard", "true").lower() == "true"
         )
+        self.chk_paste = QCheckBox("Colar automaticamente onde está o mouse", self)
+        self.chk_paste.setChecked(self.db.get_setting("auto_paste", "true") == "true")
         self.chk_sounds = QCheckBox("Tocar sons de gravação", self)
         self.chk_sounds.setChecked(
             self.db.get_setting("sound_effects", "true").lower() == "true"
@@ -266,7 +303,7 @@ class HistoryWindow(QDialog):
         btn_save_settings.clicked.connect(self._save_settings)
 
         def group(title, fields, description=""):
-            section = QWidget(settings_tab)
+            section = SkinPainted("section", parent=settings_tab)
             section.setObjectName("SettingsSection")
             section_layout = QVBoxLayout(section)
             section_layout.setContentsMargins(16, 13, 16, 14)
@@ -324,7 +361,7 @@ class HistoryWindow(QDialog):
         recording = group("Gravação", [(microphone_label, self.combo_microphone),
                            (lbl_language, self.combo_language), (lbl_mode, self.combo_mode),
                            (hotwords_label, self.hotwords_input)],
-              "Esc descarta a gravação.")
+              "Pressione Esc duas vezes para descartar a gravação.")
         microphone_check = QHBoxLayout()
         microphone_check.addWidget(test_microphone)
         microphone_check.addWidget(self.microphone_feedback, 1)
@@ -332,6 +369,7 @@ class HistoryWindow(QDialog):
         recording.addLayout(microphone_check)
         behavior = group("Pílula e saída", [(lbl_position, self.combo_position)])
         behavior.addWidget(self.chk_clipboard)
+        behavior.addWidget(self.chk_paste)
         self.chk_review = QCheckBox("Revisar e editar antes de copiar", self)
         self.chk_review.setChecked(self.db.get_setting("review_before_copy", "false") == "true")
         self.chk_history = QCheckBox("Salvar transcrições no histórico local", self)
@@ -423,9 +461,16 @@ class HistoryWindow(QDialog):
         painter.end()
         return QIcon(pixmap)
 
+    def _active_tab_rect(self) -> QRectF:
+        return QRectF(self.tabs.tabRect(self.tabs.currentIndex()).translated(self.tabs.pos()))
+
+    def _apply_header_pad(self):
+        self.header_layout.setContentsMargins(24, 13, 24, 13 + skins.skin_for(themes.active()).header_pad)
+
     def apply_theme(self):
         """Refresh pixmap icons and cards that were built with the previous theme."""
         self.brand_icon.setPixmap(create_icon("mic", themes.active()["accent"]).pixmap(20, 20))
+        self._apply_header_pad()
         for key, card in self.theme_buttons.items():
             card.setChecked(key == themes.active_key())
         self.refresh_history()
@@ -461,10 +506,10 @@ class HistoryWindow(QDialog):
         items = items[:self.PAGE_SIZE]
 
         if not items and not self._history_offset:
-            lbl = QLabel(
+            lbl = SkinPaintedLabel(
                 ("Nenhum resultado para esta busca.\nTente outras palavras." if query else
                  "Seu histórico começa aqui.\nUse Ctrl+Espaço ou o microfone da pílula para gravar."),
-                self.scroll_content
+                "empty", bool(query), self.scroll_content
             )
             lbl.setObjectName("EmptyState")
             lbl.setWordWrap(True)
@@ -481,10 +526,10 @@ class HistoryWindow(QDialog):
         self.scroll_layout.addStretch()
 
     def _create_history_item_widget(self, item: dict) -> QWidget:
-        widget = QWidget()
+        widget = SkinPainted("row", item.get("duration_seconds") or 0.0)
         widget.setObjectName("HistoryCard")
         layout = QHBoxLayout(widget)
-        layout.setContentsMargins(14, 14, 12, 14)
+        layout.setContentsMargins(14 + skins.skin_for(themes.active()).row_inset, 14, 12, 14)
         layout.setSpacing(11)
 
         # Header (date, language, and duration)
@@ -662,6 +707,7 @@ class HistoryWindow(QDialog):
         self.db.set_setting("pill_position", position)
         self.db.set_setting("copy_to_clipboard", clipboard)
         self.db.set_setting("sound_effects", sounds)
+        self.db.set_setting("auto_paste", str(self.chk_paste.isChecked()).lower())
         self.db.set_setting("review_before_copy", str(self.chk_review.isChecked()).lower())
         self.db.set_setting("save_history", str(self.chk_history.isChecked()).lower())
 

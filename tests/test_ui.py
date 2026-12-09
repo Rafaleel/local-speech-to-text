@@ -1,12 +1,14 @@
 """UI regressions; run with QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests."""
 import os
 import tempfile
+import sys
 import unittest
 from unittest.mock import patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PySide6.QtWidgets import QApplication
 from src.db.database import DatabaseManager
+from src.ui import themes
 from src.ui.floating_widget import FloatingPillWidget
 from src.ui.history_window import HistoryWindow
 from src.ui.styles import APP_STYLE_QSS
@@ -49,6 +51,9 @@ class UIRegressionTests(unittest.TestCase):
             self.assertEqual(self.pill.status_label.toolTip(), message)
 
     def test_pill_size_and_main_button_position_are_fixed_across_states(self):
+        themes.set_active("glass")  # the alpha checks below sample the translucent glass surface
+        self.addCleanup(themes.set_active, themes.DEFAULT_THEME)
+        self.pill.apply_theme()
         self.pill.show()
         self.app.processEvents()
         original_geometry = self.pill.geometry()
@@ -175,6 +180,34 @@ class UIRegressionTests(unittest.TestCase):
         result = self.history.scroll_layout.itemAt(0).widget().text()
         self.assertIn('histórico começa', initial)
         self.assertIn('Nenhum resultado', result)
+
+    def test_cancel_hint_is_visible_while_recording(self):
+        self.pill.set_status("recording", "Pressione Esc de novo para cancelar")
+        self.assertIs(self.pill.body.currentWidget(), self.pill.status_label)
+        self.assertEqual(self.pill.status_label.text(), "Pressione Esc de novo para cancelar")
+        self.pill.set_status("recording", "Gravando...")
+        self.assertIs(self.pill.body.currentWidget(), self.pill.audio_panel)
+
+    def test_theme_change_does_not_remap_the_pill_on_windows(self):
+        # Qt on Windows drops the window role, so it never matches the wanted one.
+        self.pill.show()
+        with patch.object(sys, "platform", "win32"), \
+                patch.object(self.pill, "windowRole", return_value=""), \
+                patch.object(self.pill, "hide") as hide:
+            self.pill._apply_window_role()
+        hide.assert_not_called()
+
+    @unittest.skipIf(sys.platform == "win32", "window roles only exist on Linux")
+    def test_only_the_glass_pill_asks_for_blur(self):
+        # The extension blurs the whole window of this role; shaped skins must not use it.
+        self.addCleanup(themes.set_active, themes.DEFAULT_THEME)
+        self.pill.show()
+        for key in themes.THEMES:
+            themes.set_active(key)
+            self.pill.apply_theme()
+            self.assertEqual(self.pill.windowRole() == "voice-to-text-pill", key == "glass", key)
+            self.assertTrue(self.pill.windowRole().startswith("voice-to-text-pill"))
+            self.assertTrue(self.pill.isVisible())
 
 
 if __name__ == '__main__':
