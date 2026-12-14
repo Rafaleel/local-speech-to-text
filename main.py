@@ -34,6 +34,7 @@ from src.ui.styles import build_qss
 from src.ui.floating_widget import FloatingPillWidget
 from src.ui.history_window import HistoryWindow
 from src.ui.download_dialog import run_download_dialog
+from src.ui.update_dialog import Updater
 
 
 class VoiceToTextApp(QObject):
@@ -121,8 +122,14 @@ class VoiceToTextApp(QObject):
         self.download_progress.connect(self._on_download_progress)
         self.download_failed.connect(self._on_download_failed)
         self.prefetch_model()
+        self.updater = Updater(self.floating_pill, self._is_busy, self.quit_app)
+        self.updater.check()
 
         self.floating_pill.show()
+
+    def _is_busy(self) -> bool:
+        return (self.recorder.is_recording or self.transcribe_worker is not None
+                or self.review_dialog is not None)
 
     def prefetch_model(self):
         """Fetch a missing model now rather than during the first transcription."""

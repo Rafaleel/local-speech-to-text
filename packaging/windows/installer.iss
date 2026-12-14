@@ -47,5 +47,7 @@ Name: "{userstartup}\Voice to Text"; Filename: "{app}\voice-to-text.exe"; Tasks:
 ; Waits for the model, so the first dictation does not sit on a long download.
 Filename: "{app}\voice-to-text.exe"; Parameters: "--download-model"; StatusMsg: "{cm:DownloadingModel}"; Flags: skipifsilent
 Filename: "{app}\voice-to-text.exe"; Description: "{cm:LaunchProgram,Voice to Text}"; Flags: nowait postinstall skipifsilent
+; A silent run is the app updating itself: open it again.
+Filename: "{app}\voice-to-text.exe"; Flags: nowait; Check: WizardSilent
 
 ; The history lives in %LOCALAPPDATA%\voice-to-text and is deliberately left behind on uninstall.

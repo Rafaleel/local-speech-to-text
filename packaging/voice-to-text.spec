@@ -15,6 +15,10 @@ datas = [
     (os.path.join(ROOT, "src", "audio", "beep_down.wav"), os.path.join("src", "audio")),
 ]
 datas += collect_data_files("faster_whisper")  # Silero VAD assets
+# Written by CI for release builds; without it the app never looks for updates.
+version_file = os.path.join(ROOT, "build", "version.txt")
+if os.path.isfile(version_file):
+    datas.append((version_file, "."))
 
 binaries = collect_dynamic_libs("ctranslate2")
 # CUDA 12 runtime libs (cuBLAS / cuDNN) loaded at startup by stt_engine._load_nvidia_libraries
