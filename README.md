@@ -265,6 +265,6 @@ The tests run the UI offscreen. One of them builds the stylesheet for every them
 
 ## License
 
-No license file is included yet, so this code is not licensed for reuse.
+The code of this app is released under the [MIT License](LICENSE).
 
 Third-party components keep their own licenses. The Windows build collects them with `packaging/make_notices.py`; the installer shows the file for acceptance and installs it next to the app. PyAV is replaced by an empty module in packaged builds (`packaging/runtime_no_av.py`), so its GPL codecs are not distributed.
