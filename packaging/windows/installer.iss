@@ -20,6 +20,7 @@ OutputBaseFilename=voice-to-text-setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+LicenseFile=..\..\build\THIRD_PARTY_LICENSES.txt
 
 [Languages]
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
@@ -35,6 +36,7 @@ Name: "startup"; Description: "{cm:AutoStartProgram,Voice to Text}"; Flags: unch
 
 [Files]
 Source: "..\..\build\dist\voice-to-text\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\..\build\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Voice to Text"; Filename: "{app}\voice-to-text.exe"

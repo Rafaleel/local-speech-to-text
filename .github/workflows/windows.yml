@@ -29,6 +29,14 @@ jobs:
         run: |
           python packaging/windows/make_ico.py build/voice-to-text.ico
           pyinstaller --noconfirm --clean --distpath build/dist --workpath build/work packaging/voice-to-text.spec
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python packaging/make_notices.py build/THIRD_PARTY_LICENSES.txt
+      - name: Check that no GPL codec is bundled
+        shell: pwsh
+        run: |
+          $found = Get-ChildItem build/dist -Recurse -File | Where-Object Name -Match 'x264|x265'
+          $folder = Get-ChildItem build/dist -Recurse -Directory -Filter av.libs
+          if ($found -or $folder) { $found, $folder | Format-Table FullName; throw "PyAV or its codecs are in the bundle" }
       - name: Check that the app starts
         shell: pwsh
         env:
