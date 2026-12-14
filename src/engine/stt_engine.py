@@ -47,6 +47,8 @@ _load_nvidia_libraries()
 def _progress_bar_class(on_progress):
     from tqdm.auto import tqdm
 
+    reported = [0]  # huggingface_hub drives two byte bars: never let the number go back
+
     class ProgressBar(tqdm):
         """Silent bar that reports the percentage of the byte counters."""
 
@@ -60,7 +62,10 @@ def _progress_bar_class(on_progress):
             self.n += n or 0
             # Small files finish before model.bin is added to the total.
             if self.counts_bytes and (self.total or 0) > 50_000_000:
-                on_progress(min(99, int(self.n * 100 / self.total)))
+                percent = min(99, int(self.n * 100 / self.total))
+                if percent > reported[0]:
+                    reported[0] = percent
+                    on_progress(percent)
 
     return ProgressBar
 

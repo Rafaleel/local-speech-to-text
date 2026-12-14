@@ -33,6 +33,7 @@ from src.ui import themes
 from src.ui.styles import build_qss
 from src.ui.floating_widget import FloatingPillWidget
 from src.ui.history_window import HistoryWindow
+from src.ui.download_dialog import run_download_dialog
 
 
 class VoiceToTextApp(QObject):
@@ -452,6 +453,8 @@ class VoiceToTextApp(QObject):
 
 
 if __name__ == "__main__":
+    if "--download-model" in sys.argv:  # run by the Windows installer
+        sys.exit(run_download_dialog())
     app = VoiceToTextApp()
     code = app.run()
     if app.floating_pill.download_percent is not None:
