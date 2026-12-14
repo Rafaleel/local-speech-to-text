@@ -150,6 +150,7 @@ class FloatingPillWidget(QWidget):
 
         # idle, recording, transcribing, success, error
         self.status_state = "idle"
+        self.download_percent = None
         self._error_detail = ""
         self._elapsed = QElapsedTimer()
         self._record_timer = QTimer(self)
@@ -332,6 +333,30 @@ class FloatingPillWidget(QWidget):
         seconds = self._elapsed.elapsed() // 1000
         self.clock.setText(f"{seconds // 60:02d}:{seconds % 60:02d}")
 
+    def set_download(self, percent):
+        """Show the model download progress over any state; None hides it."""
+        self.download_percent = percent
+        tip = "" if percent is None else f"Baixando o modelo de voz: {percent}%"
+        self.setToolTip(tip)
+        self.setAccessibleDescription(tip)
+        self.update()
+
+    def notify(self, message: str):
+        self.tray_icon.showMessage("Voice to Text", message)
+
+    def _paint_download(self, painter):
+        bar = QRectF(self.width() / 2 - 70, self.height() - 15, 140, 14)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(20, 20, 20, 230))
+        painter.drawRoundedRect(bar, 4, 4)
+        painter.setBrush(QColor(46, 125, 50))
+        painter.drawRoundedRect(QRectF(bar.x(), bar.y(), bar.width() * self.download_percent / 100, bar.height()), 4, 4)
+        font = painter.font()
+        font.setPixelSize(10)
+        painter.setFont(font)
+        painter.setPen(QColor("white"))
+        painter.drawText(bar, Qt.AlignmentFlag.AlignCenter, f"Baixando modelo {self.download_percent}%")
+
     def set_status(self, state: str, message: str = ""):
         t = themes.active()
         previous = self.status_state
@@ -435,6 +460,8 @@ class FloatingPillWidget(QWidget):
             skin.body(painter, ctx, t)
             if ctx.state != "recording":
                 skin.status(painter, ctx, t)
+            if self.download_percent is not None:
+                self._paint_download(painter)
         finally:
             painter.end()  # an unfinished painter crashes the next paint
 

@@ -44,27 +44,98 @@ def _load_nvidia_libraries():
 _load_nvidia_libraries()
 
 
+def _progress_bar_class(on_progress):
+    from tqdm.auto import tqdm
+
+    reported = [0]  # huggingface_hub drives two byte bars: never let the number go back
+
+    class ProgressBar(tqdm):
+        """Silent bar that reports the percentage of the byte counters."""
+
+        def __init__(self, *args, **kwargs):
+            kwargs.pop("name", None)
+            self.counts_bytes = kwargs.get("unit") == "B"
+            kwargs["disable"] = True
+            super().__init__(*args, **kwargs)
+
+        def update(self, n=1):
+            self.n += n or 0
+            # Small files finish before model.bin is added to the total.
+            if self.counts_bytes and (self.total or 0) > 50_000_000:
+                percent = min(99, int(self.n * 100 / self.total))
+                if percent > reported[0]:
+                    reported[0] = percent
+                    on_progress(percent)
+
+    return ProgressBar
+
+
+def _normalize_model(name: str) -> str:
+    # Older databases hold this; taken as a repository id, it has no model.bin.
+    return "large-v3" if name == "openai/whisper-large-v3" else name
+
+
 class ModelManager:
     _loaded_model = None
     _current_key = None
     _active_device = "cpu"
     _lock = threading.Lock()
+    _download_lock = threading.Lock()
+
+    @classmethod
+    def download(cls, model_size: str, on_progress=None) -> str:
+        """Return the local model folder, downloading it first if needed.
+
+        on_progress gets 0 when a download starts, then up to 100 when done.
+        """
+        model_size = _normalize_model(model_size)
+        if os.path.isdir(model_size):
+            return model_size
+        from faster_whisper import utils
+
+        with cls._download_lock:
+            try:
+                path = utils.download_model(model_size, local_files_only=True)
+                if os.path.isfile(os.path.join(path, "model.bin")):
+                    return path
+            except Exception:
+                pass  # not cached yet
+
+            print(f"[STTEngine] Downloading model '{model_size}'...", flush=True)
+            if on_progress:
+                on_progress(0)
+                # faster-whisper offers no progress hook, only this silent bar.
+                utils.disabled_tqdm = _progress_bar_class(on_progress)
+            try:
+                path = utils.download_model(model_size)
+            except Exception as error:
+                raise RuntimeError(
+                    f"Não foi possível baixar o modelo '{model_size}'. "
+                    f"Verifique a internet e tente de novo. ({error})"
+                ) from error
+            if on_progress:
+                on_progress(100)
+            print(f"[STTEngine] Model '{model_size}' downloaded.", flush=True)
+            return path
 
     @classmethod
     def get_model(
         cls,
         model_size: str = "large-v3-turbo",
         device: str = "cuda",
-        compute_type: str = "float16"
+        compute_type: str = "float16",
+        on_progress=None
     ):
-        if model_size == "openai/whisper-large-v3":
-            model_size = "large-v3"
+        model_size = _normalize_model(model_size)
         with cls._lock:
             key = (model_size, device, compute_type)
             if cls._loaded_model is not None and cls._current_key == key:
                 return cls._loaded_model, cls._active_device
 
         from faster_whisper import WhisperModel
+
+        # Outside the GPU fallback below: a network error is not a CUDA error.
+        model_path = cls.download(model_size, on_progress)
 
         if device == "cuda":
             try:
@@ -74,7 +145,7 @@ class ModelManager:
                     flush=True
                 )
                 model = WhisperModel(
-                    model_size, device="cuda", compute_type=compute_type
+                    model_path, device="cuda", compute_type=compute_type
                 )
                 cls._loaded_model = model
                 cls._current_key = key
@@ -96,7 +167,7 @@ class ModelManager:
             f"[STTEngine] Loading model '{model_size}' on CPU (int8)...",
             flush=True
         )
-        model = WhisperModel(model_size, device="cpu", compute_type="int8")
+        model = WhisperModel(model_path, device="cpu", compute_type="int8")
         cls._loaded_model = model
         cls._current_key = key
         cls._active_device = "cpu"
@@ -129,6 +200,7 @@ class TranscribeWorker(QThread):
     finished_signal = Signal(str, str, float)  # text, language, duration
     failed_signal = Signal(str)
     status_signal = Signal(str)
+    download_signal = Signal(int)
 
     def __init__(
         self,
@@ -152,6 +224,7 @@ class TranscribeWorker(QThread):
         self.language = language
         self.initial_prompt = initial_prompt
         self.hotwords = hotwords
+        self.model_ready = False  # until then the worker may be waiting on a download
 
     def run(self):
         start_time = time.time()
@@ -166,8 +239,10 @@ class TranscribeWorker(QThread):
             model, active_device = ModelManager.get_model(
                 model_size=self.model_size,
                 device=self.device,
-                compute_type=self.compute_type
+                compute_type=self.compute_type,
+                on_progress=self.download_signal.emit
             )
+            self.model_ready = True
 
             status_msg = (
                 "Transcrevendo (GPU CUDA)..."
