@@ -40,26 +40,30 @@ class CuePlayer:
     def __init__(self):
         self._lock = threading.Lock()
         self._stream = None
+        self._buffer_lock = threading.Lock()  # never held while closing: close() waits for _fill
         self._pending = np.zeros((0, 2), dtype=np.float32)
         self._timer = None
 
     def play(self, samples: np.ndarray):
         """Queue stereo float32 samples at RATE, mixed over anything still playing."""
         with self._lock:
-            if self._stream is None or not self._stream.active:
+            cold = self._stream is None or not self._stream.active
+            if cold:
                 self._discard()
+                lead = np.zeros((int(self.RATE * self.LEAD_IN), 2), dtype=np.float32)
+                samples = np.concatenate([lead, samples])
+                self._pending = lead[:0]
+            with self._buffer_lock:
+                mixed = np.zeros((max(len(samples), len(self._pending)), 2), dtype=np.float32)
+                mixed[:len(self._pending)] += self._pending
+                mixed[:len(samples)] += samples
+                self._pending = mixed
+            if cold:  # started only now, so the first callback already has the cue
                 stream = sd.OutputStream(
                     samplerate=self.RATE, channels=2, dtype="float32",
                     latency="low", callback=self._fill)
                 stream.start()
                 self._stream = stream
-                lead = np.zeros((int(self.RATE * self.LEAD_IN), 2), dtype=np.float32)
-                samples = np.concatenate([lead, samples])
-                self._pending = lead[:0]
-            mixed = np.zeros((max(len(samples), len(self._pending)), 2), dtype=np.float32)
-            mixed[:len(self._pending)] += self._pending
-            mixed[:len(samples)] += samples
-            self._pending = mixed
             if self._timer:
                 self._timer.cancel()
             self._timer = threading.Timer(self.IDLE, self.close)
@@ -67,12 +71,11 @@ class CuePlayer:
             self._timer.start()
 
     def _fill(self, outdata, frames, time_info, status):
-        # No lock: close() waits for this callback while holding it.
-        pending = self._pending
-        chunk = pending[:frames]
+        with self._buffer_lock:
+            chunk = self._pending[:frames]
+            self._pending = self._pending[frames:]
         outdata[:len(chunk)] = chunk
         outdata[len(chunk):] = 0
-        self._pending = pending[frames:]
 
     def _discard(self):
         if self._stream is not None:
