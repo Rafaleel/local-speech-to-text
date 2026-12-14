@@ -210,7 +210,7 @@ The script sends a `TOGGLE` packet to the app over UDP (`127.0.0.1:15324`).
 
 ## Windows
 
-Run `voice-to-text-setup-<version>.exe`. It installs for the current user (no administrator prompt), adds a Start menu entry and offers a desktop shortcut and start with Windows. It includes the NVIDIA libraries, so a supported GPU works out of the box (otherwise the CPU is used); the speech model is downloaded on first use. History and settings live in `%LOCALAPPDATA%\voice-to-text` and survive uninstalling. The installer is not code-signed, so SmartScreen warns about it.
+Run `voice-to-text-setup-<version>.exe`. It installs for the current user (no administrator prompt), adds a Start menu entry and offers a desktop shortcut and start with Windows. It includes the NVIDIA libraries, so a supported GPU works out of the box (otherwise the CPU is used); the speech model is downloaded when the app starts, with a progress bar on the pill. History and settings live in `%LOCALAPPDATA%\voice-to-text` and survive uninstalling. The installer is not code-signed, so SmartScreen warns about it.
 
 The installer is built by the **Windows installer** GitHub Actions workflow (pull requests, `v*` tags or manual run) and published as a workflow artifact.
 

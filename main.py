@@ -1,5 +1,6 @@
 import os
 import sys
+import threading
 from pathlib import Path
 
 
@@ -16,7 +17,7 @@ ensure_streams()
 if sys.platform == "linux" and os.environ.get("WAYLAND_DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
-from PySide6.QtCore import QObject, QTimer, Slot
+from PySide6.QtCore import QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QInputDialog
 
@@ -35,6 +36,9 @@ from src.ui.history_window import HistoryWindow
 
 
 class VoiceToTextApp(QObject):
+    download_progress = Signal(int)
+    download_failed = Signal(str)
+
     def __init__(self):
         super().__init__()
         self.app = QApplication(sys.argv)
@@ -113,7 +117,43 @@ class VoiceToTextApp(QObject):
         )
         self.hotkey_listener.start()
 
+        self.download_progress.connect(self._on_download_progress)
+        self.download_failed.connect(self._on_download_failed)
+        self.prefetch_model()
+
         self.floating_pill.show()
+
+    def prefetch_model(self):
+        """Fetch a missing model now rather than during the first transcription."""
+        model_size = self.db.get_setting("model_size", "large-v3-turbo")
+
+        def run():
+            try:
+                ModelManager.download(model_size, self.download_progress.emit)
+            except Exception as error:
+                self.download_failed.emit(str(error))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    @Slot(int)
+    def _on_download_progress(self, percent: int):
+        pill = self.floating_pill
+        if percent >= 100:
+            pill.set_download(None)
+            pill.notify("Modelo pronto. Pode ditar.")
+            return
+        if pill.download_percent is None:
+            pill.notify("Baixando o modelo de voz. Só acontece uma vez.")
+        pill.set_download(percent)
+
+    @Slot(str)
+    def _on_download_failed(self, message: str):
+        self.floating_pill.set_download(None)
+        print(f"[Main] Failure: {message}", flush=True)
+        # A recording or transcription owns the pill; the latter reports its own error.
+        if not self.recorder.is_recording and self.transcribe_worker is None:
+            self.status_reset_timer.stop()
+            self.floating_pill.set_status("error", message)
 
     def show_history_window(self):
         self.history_window.refresh_history()
@@ -246,6 +286,7 @@ class VoiceToTextApp(QObject):
             self._on_transcription_failed
         )
         self.transcribe_worker.status_signal.connect(self._on_transcription_status)
+        self.transcribe_worker.download_signal.connect(self._on_download_progress)
         self.transcribe_worker.finished.connect(self.transcribe_worker.deleteLater)
         self.transcribe_worker.finished.connect(self._worker_finished)
         self.transcribe_worker.start()
@@ -353,6 +394,7 @@ class VoiceToTextApp(QObject):
 
     @Slot(str)
     def _on_transcription_failed(self, error_msg: str):
+        self.floating_pill.set_download(None)
         self.floating_pill.set_status("error", error_msg)
         self.floating_pill.retry_action.setVisible(self.retry_audio is not None)
         print(f"[Main] Failure: {error_msg}", flush=True)
@@ -380,6 +422,7 @@ class VoiceToTextApp(QObject):
     def apply_settings(self):
         new_mode = self.db.get_setting("hotkey_mode", "toggle")
         self.hotkey_listener.set_mode(new_mode)
+        self.prefetch_model()  # the model may have changed
 
         is_top = self.db.get_setting("always_on_top", "true").lower() == "true"
         position_preset = self.db.get_setting("pill_position", "bottom")
@@ -397,7 +440,8 @@ class VoiceToTextApp(QObject):
         self.hotkey_listener.stop()
         if self.recorder.is_recording:
             self.recorder.stop_recording()
-        if self.transcribe_worker is not None:
+        # A transcription waiting on a download could take minutes: quit without it.
+        if self.transcribe_worker is not None and self.floating_pill.download_percent is None:
             self.transcribe_worker.finished.connect(self.app.quit)
             self.floating_pill.set_status("transcribing", "Encerrando após a transcrição…")
             return
@@ -409,4 +453,8 @@ class VoiceToTextApp(QObject):
 
 if __name__ == "__main__":
     app = VoiceToTextApp()
-    sys.exit(app.run())
+    code = app.run()
+    if app.floating_pill.download_percent is not None:
+        # A normal exit joins the download threads, keeping the process alive.
+        os._exit(code)
+    sys.exit(code)
