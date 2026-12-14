@@ -42,7 +42,8 @@ a = Analysis(
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["tkinter", "matplotlib", "IPython"],
+    excludes=["tkinter", "matplotlib", "IPython", "av"],
+    runtime_hooks=[os.path.join(SPECPATH, "runtime_no_av.py")],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
