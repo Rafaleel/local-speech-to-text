@@ -37,9 +37,8 @@ jobs:
           pyinstaller --noconfirm --clean --distpath build/dist --workpath build/work packaging/voice-to-text.spec
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           # The installed app reads this to look for updates.
-          Set-Content -NoNewline build/dist/voice-to-text/_internal/version.txt $env:APP_VERSION
+          Set-Content -Path build/dist/voice-to-text/_internal/version.txt -Value $env:APP_VERSION -NoNewline
           python packaging/make_notices.py build/THIRD_PARTY_LICENSES.txt
-          python -c "import os; print('PROBE after build:', os.path.isfile('build/dist/voice-to-text/_internal/version.txt'))"
       - name: Check that no GPL codec is bundled
         shell: pwsh
         run: |
@@ -51,16 +50,13 @@ jobs:
         env:
           HF_HUB_OFFLINE: "1"  # the start-up check must not download the model
         run: |
-          Write-Host "PROBE before app start: $(Test-Path build/dist/voice-to-text/_internal/version.txt)"
           $app = Start-Process build/dist/voice-to-text/voice-to-text.exe -PassThru
           Start-Sleep -Seconds 30
           if ($app.HasExited) { throw "The app exited with code $($app.ExitCode)" }
           Stop-Process -Id $app.Id -Force
-          Write-Host "PROBE after app start: $(Test-Path build/dist/voice-to-text/_internal/version.txt)"
       - name: Build the installer
         shell: pwsh
         run: |
-          Write-Host "PROBE before the installer: $(Test-Path build/dist/voice-to-text/_internal/version.txt)"
           function Find-Iscc { Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 }
           $iscc = Find-Iscc
           if (-not $iscc) {  # the runner image normally ships Inno Setup
