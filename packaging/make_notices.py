@@ -89,6 +89,8 @@ def build_notices() -> str:
     def section(title, text):
         parts.append(f"{'=' * 90}\n{title}\n{'=' * 90}\n\n{text.strip()}")
 
+    section("Voice to Text (this program)", (HERE.parent / "LICENSE").read_text(encoding="utf-8"))
+
     for name, dist in shipped_distributions().items():
         title = f"{dist.metadata['Name']} {dist.version}"
         texts = list(licence_texts(dist))
