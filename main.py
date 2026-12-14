@@ -151,6 +151,9 @@ class VoiceToTextApp(QObject):
 
         self.vram_unload_timer.stop()
         self.status_reset_timer.stop()
+        # Before opening the microphone, which takes long enough to be heard as lag.
+        if self.db.get_setting("sound_effects", "true").lower() == "true":
+            play_start_sound()
         try:
             self.recorder.start_recording(self.db.get_setting("microphone", "") or None)
         except Exception as error:
@@ -163,9 +166,6 @@ class VoiceToTextApp(QObject):
         self.hotkey_listener.sync_recording(True)
         self.retry_audio = None
         self.floating_pill.set_status("recording", "Gravando...")
-
-        if self.db.get_setting("sound_effects", "true").lower() == "true":
-            play_start_sound()
 
     @Slot()
     def cancel_recording(self):
