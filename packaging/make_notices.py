@@ -103,7 +103,8 @@ def build_notices() -> str:
         section(title, "\n\n".join(texts))
 
     python_licence = Path(sys.base_prefix, "LICENSE.txt")
-    if python_licence.is_file():
+    # Missing on some Linux layouts; a Windows release must not lose it silently.
+    if python_licence.is_file() or sys.platform == "win32":
         section("Python", python_licence.read_text(encoding="utf-8", errors="replace"))
     section("Silero VAD (voice detection model)", "MIT License\n\nCopyright (c) 2020-present Silero Team\n\n" + MIT)
     section("PortAudio", "Copyright (c) 1999-2006 Ross Bencina and Phil Burk\n\n" + MIT)
