@@ -212,7 +212,9 @@ The script sends a `TOGGLE` packet to the app over UDP (`127.0.0.1:15324`).
 
 Run `voice-to-text-setup-<version>.exe`. It installs for the current user (no administrator prompt), adds a Start menu entry and offers a desktop shortcut and start with Windows. It includes the NVIDIA libraries, so a supported GPU works out of the box (otherwise the CPU is used); the installer downloads the default speech model (about 1.6 GB) in a progress window. If that is skipped or fails, the app downloads it when it starts, with a progress bar on the pill. History and settings live in `%LOCALAPPDATA%\voice-to-text` and survive uninstalling. The installer is not code-signed, so SmartScreen warns about it.
 
-The installer is built by the **Windows installer** GitHub Actions workflow (pull requests, `v*` tags or manual run) and published as a workflow artifact.
+The installer is built by the **Windows installer** GitHub Actions workflow (pull requests, `v*` tags or manual run) and published as a workflow artifact. A `v1.2.3` tag also publishes it as a GitHub release.
+
+**Updates:** at start-up the installed app asks GitHub for the latest release. When there is a newer one it shows a notification and an entry in the pill and tray menus; nothing is downloaded until you choose it (about 1 GB). The file is checked against the SHA-256 GitHub reports, installed silently and the app reopens. Source runs never check.
 
 Limits: `Esc` also reaches the focused program, and Windows blocks pasting into programs running as administrator. **Not yet verified on real Windows hardware.**
 

@@ -341,6 +341,13 @@ class FloatingPillWidget(QWidget):
         self.setAccessibleDescription(tip)
         self.update()
 
+    def add_update_action(self, label: str, callback):
+        """Put the update entry at the top of the pill and tray menus."""
+        for menu in (self.btn_more.menu(), self.tray_icon.contextMenu()):
+            action = QAction(label, menu)
+            action.triggered.connect(lambda _checked=False: callback())
+            menu.insertAction(menu.actions()[0], action)
+
     def notify(self, message: str):
         self.tray_icon.showMessage("Voice to Text", message)
 
