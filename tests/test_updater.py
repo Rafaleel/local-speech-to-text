@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import os
 import tempfile
 import unittest
 import urllib.error
@@ -65,7 +66,30 @@ class UpdaterTests(unittest.TestCase):
                 patch("urllib.request.urlopen", return_value=Response(b"x" * len(PAYLOAD))):
             with self.assertRaisesRegex(RuntimeError, "não confere"):
                 updater.download(release, lambda percent: None, folder=folder)
-            import os
+            self.assertEqual(os.listdir(folder), [])
+
+    def test_a_cancelled_attempt_leaves_the_file_of_the_next_one_alone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            part = os.path.join(folder, "voice-to-text-setup-1.2.0.exe.part")
+            with open(part, "wb") as file:
+                file.write(PAYLOAD[:300])
+            with patch("urllib.request.urlopen", return_value=Response(PAYLOAD)):
+                updater.download(find_release(), lambda percent: None,
+                                 cancelled=lambda: True, folder=folder)
+            self.assertEqual(os.path.getsize(part), 300)
+
+    def test_old_installers_are_removed_and_a_finished_one_is_reused(self):
+        release = find()
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("voice-to-text-setup-1.0.0.exe", "voice-to-text-setup-1.1.0.exe.part"):
+                open(os.path.join(folder, name), "wb").close()
+            with open(os.path.join(folder, "voice-to-text-setup-1.2.0.exe"), "wb") as file:
+                file.write(PAYLOAD)
+            with patch("urllib.request.urlopen") as urlopen:
+                updater.download(release, lambda percent: None, folder=folder)
+            urlopen.assert_not_called()
+            self.assertEqual(os.listdir(folder), ["voice-to-text-setup-1.2.0.exe"])
+            updater.remove_installers(up_to=(1, 2, 0), folder=folder)
             self.assertEqual(os.listdir(folder), [])
 
     def test_a_dead_connection_gives_up(self):

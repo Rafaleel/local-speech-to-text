@@ -27,6 +27,8 @@ class Updater(QObject):
             return
 
         def run():
+            # The installer of the version now running is no longer needed.
+            updater.remove_installers(up_to=updater.parse_version(version))
             release = updater.newer_release(version)
             if release:
                 self.found.emit(release)

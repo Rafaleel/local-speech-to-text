@@ -73,17 +73,42 @@ def _size(path: str) -> int:
     return os.path.getsize(path) if os.path.exists(path) else 0
 
 
+def _sha256(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        while data := file.read(1024 * 1024):
+            digest.update(data)
+    return digest.hexdigest()
+
+
+def remove_installers(up_to: tuple = None, keep: str = None, folder: Optional[str] = None) -> None:
+    """Delete downloaded installers: all but `keep`'s, or only those not newer than `up_to`."""
+    for file in Path(folder or tempfile.gettempdir()).glob("voice-to-text-setup-*.exe*"):
+        version = parse_version(file.name[len("voice-to-text-setup-"):].split(".exe")[0])
+        if version is None or (up_to and version > up_to) or (keep and file.name.startswith(keep)):
+            continue
+        try:
+            file.unlink()
+        except OSError:
+            pass  # still running, or already gone
+
+
 def download(release: Release, progress, cancelled=lambda: False, folder: Optional[str] = None) -> Optional[str]:
     """Fetch and verify the installer, resuming after stalls. None if cancelled."""
     path = os.path.join(folder or tempfile.gettempdir(), f"voice-to-text-setup-{release.version}.exe")
     part = path + ".part"
-    failures = 0
+    remove_installers(keep=os.path.basename(path), folder=folder)
+    if os.path.exists(path) and _sha256(path) == release.sha256:
+        progress(100)  # downloaded before, not installed yet
+        return path
+    failures, furthest = 0, _size(part)
     while (have := _size(part)) < release.size:
         headers = {**HEADERS, **({"Range": f"bytes={have}-"} if have else {})}
-        received = 0
         try:
             request = urllib.request.Request(release.url, headers=headers)
             with urllib.request.urlopen(request, timeout=30) as response:
+                if cancelled():  # checked before opening: a newer attempt may own the file
+                    return None
                 if response.status != 206:
                     have = 0  # the server sent the whole file again
                 with open(part, "ab" if have else "wb") as out:
@@ -91,22 +116,21 @@ def download(release: Release, progress, cancelled=lambda: False, folder: Option
                         if cancelled():
                             return None
                         out.write(data)
-                        received += len(data)
-                        progress(min(99, (have + received) * 100 // release.size))
+                        have += len(data)
+                        progress(min(99, have * 100 // release.size))
         except NETWORK_ERRORS as error:
             print(f"[Updater] Download interrupted: {error}", flush=True)
         if cancelled():
             return None
-        failures = 0 if received else failures + 1
-        if failures >= ATTEMPTS:
-            raise RuntimeError("O download parou. Verifique a internet e tente de novo.")
-        if not received:
+        # Only getting further counts: a server restarting from zero each time does not.
+        if _size(part) > furthest:
+            failures, furthest = 0, _size(part)
+        else:
+            failures += 1
+            if failures >= ATTEMPTS:
+                raise RuntimeError("O download parou. Verifique a internet e tente de novo.")
             time.sleep(2)
-    digest = hashlib.sha256()
-    with open(part, "rb") as downloaded:
-        while data := downloaded.read(1024 * 1024):
-            digest.update(data)
-    if digest.hexdigest() != release.sha256:
+    if _sha256(part) != release.sha256:
         os.remove(part)
         raise RuntimeError("O arquivo baixado não confere com o publicado e foi descartado.")
     os.replace(part, path)
