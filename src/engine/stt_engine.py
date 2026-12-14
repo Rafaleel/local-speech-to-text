@@ -70,6 +70,11 @@ def _progress_bar_class(on_progress):
     return ProgressBar
 
 
+def _normalize_model(name: str) -> str:
+    # Older databases hold this; taken as a repository id, it has no model.bin.
+    return "large-v3" if name == "openai/whisper-large-v3" else name
+
+
 class ModelManager:
     _loaded_model = None
     _current_key = None
@@ -83,6 +88,7 @@ class ModelManager:
 
         on_progress gets 0 when a download starts, then up to 100 when done.
         """
+        model_size = _normalize_model(model_size)
         if os.path.isdir(model_size):
             return model_size
         from faster_whisper import utils
@@ -120,8 +126,7 @@ class ModelManager:
         compute_type: str = "float16",
         on_progress=None
     ):
-        if model_size == "openai/whisper-large-v3":
-            model_size = "large-v3"
+        model_size = _normalize_model(model_size)
         with cls._lock:
             key = (model_size, device, compute_type)
             if cls._loaded_model is not None and cls._current_key == key:
@@ -219,6 +224,7 @@ class TranscribeWorker(QThread):
         self.language = language
         self.initial_prompt = initial_prompt
         self.hotwords = hotwords
+        self.model_ready = False  # until then the worker may be waiting on a download
 
     def run(self):
         start_time = time.time()
@@ -236,6 +242,7 @@ class TranscribeWorker(QThread):
                 compute_type=self.compute_type,
                 on_progress=self.download_signal.emit
             )
+            self.model_ready = True
 
             status_msg = (
                 "Transcrevendo (GPU CUDA)..."

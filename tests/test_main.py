@@ -44,3 +44,13 @@ class HotkeySyncTests(unittest.TestCase):
         app.floating_pill.set_status.assert_called_with("recording", "Pressione Esc de novo para cancelar")
         VoiceToTextApp.show_cancel_pending(app, False)
         app.floating_pill.set_status.assert_called_with("recording", "Gravando...")
+
+
+class QuitTests(unittest.TestCase):
+    def test_quit_keeps_a_transcription_that_is_only_sharing_the_time_with_a_download(self):
+        for ready, percent, waits in ((True, 40, True), (False, 40, False), (False, None, True)):
+            app = fake_app()
+            app.transcribe_worker = MagicMock(model_ready=ready)
+            app.floating_pill.download_percent = percent
+            VoiceToTextApp.quit_app(app)
+            self.assertEqual(app.app.quit.called, not waits, (ready, percent))

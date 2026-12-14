@@ -65,6 +65,13 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(ModelManager.download("base", seen.append), "cached")
         self.assertEqual(seen, [])
 
+    def test_legacy_model_name_is_downloaded_as_large_v3(self):
+        utils = SimpleNamespace(download_model=Mock(return_value="folder"))
+        with patch.dict(sys.modules, {"faster_whisper": SimpleNamespace(utils=utils)}):
+            with patch("os.path.isfile", return_value=True):
+                ModelManager.download("openai/whisper-large-v3")
+        utils.download_model.assert_called_once_with("large-v3", local_files_only=True)
+
     def test_spoken_closing_is_preserved_and_not_logged(self):
         phrase = "Pode me mandar amanhã, obrigado."
         model = Mock()

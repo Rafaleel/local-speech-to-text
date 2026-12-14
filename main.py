@@ -442,7 +442,8 @@ class VoiceToTextApp(QObject):
         if self.recorder.is_recording:
             self.recorder.stop_recording()
         # A transcription waiting on a download could take minutes: quit without it.
-        if self.transcribe_worker is not None and self.floating_pill.download_percent is None:
+        worker = self.transcribe_worker
+        if worker is not None and (worker.model_ready or self.floating_pill.download_percent is None):
             self.transcribe_worker.finished.connect(self.app.quit)
             self.floating_pill.set_status("transcribing", "Encerrando após a transcrição…")
             return
@@ -459,5 +460,6 @@ if __name__ == "__main__":
     code = app.run()
     if app.floating_pill.download_percent is not None:
         # A normal exit joins the download threads, keeping the process alive.
+        app.floating_pill.tray_icon.hide()  # or a dead icon stays in the tray
         os._exit(code)
     sys.exit(code)
